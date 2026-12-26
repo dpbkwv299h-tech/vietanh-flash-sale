@@ -15,7 +15,7 @@ Bot chạy tách khỏi web flash sale và không kết nối vào hệ thống 
 ## Cài đặt
 1. Tạo LINE Official Account, bật **Messaging API**. Lấy *Channel secret* và *Channel access token (long-lived)*.
 2. Trong LINE Official Account Manager: cho phép bot vào nhóm, bật **Webhook**, tắt tin trả lời tự động.
-3. Railway: tạo service mới từ repo này, đặt **Root Directory** là `/bot`, gắn **Volume** vào `/data`.
+3. Railway: tạo service mới từ repo này, đặt **Root Directory** là `/bot` và **Config file path** là `/bot/railway.json` (Railway không tự tìm file này theo Root Directory; bỏ qua thì service sẽ dùng nhầm cấu hình của web flash sale). Gắn **Volume** vào `/data`.
 4. Khai báo biến theo `.env.example`. Không đưa secret/token lên repo.
 5. Ở LINE Developers, đặt Webhook URL là `https://<địa-chỉ-bot>/webhook`, bấm **Verify**.
 6. Nhắn `/id` cho bot, điền ID vào `ADMIN_IDS`. Thêm bot vào nhóm, gõ `/id`, điền ID nhóm vào `ALLOWED_IDS`. Deploy lại.
