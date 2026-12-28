@@ -19,7 +19,7 @@ from openpyxl import load_workbook
 from tinh_doanh_thu import LoiDuLieu, chuan, doc_ngay, doc_so
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
-GIO_DONG_CUA = 22  # trước giờ này doanh thu hôm nay còn dở, không đem so cả ngày
+GIO_DONG_CUA = 22  # file đưa lên trước giờ này trong ngày thì số ngày đó còn dở, không đem so cả ngày
 GIO_CUOI_NGAY = 20  # hủy và MMKK của hôm nay chỉ đưa lên từ lượt này
 FMCG = ["Thực phẩm - Gia vị các loại", "Thực phẩm đông lạnh - Hàng mát các loại", "Kem các loại",
         "Chăm sóc nhà cửa", "Thức uống giải khát các loại", "Chăm sóc cá nhân",
@@ -322,7 +322,16 @@ def quy_fmcg(cs, R, K):
                 trach_nhiem=sum(max(0, -h["con"]) for h in hai), hai=hai)  # hai nhóm không cấn trừ cho nhau
 
 
-def tong_hop(kho, luot, ten, st, bay_gio):
+def do_dang(nguon, loai, ngay, bay_gio):
+    """Ngày này đã bán trọn trong file chưa: (dở dang, giờ của file). Xét giờ đưa file, không xét giờ đang chạy."""
+    luc = max((x["luc"] for x in nguon if x["loai"] == LOAI[loai] and x["den"] >= ngay), default=None)
+    if luc is None:  # chỉ có trong file lịch sử
+        return ngay == bay_gio.date().isoformat() and bay_gio.hour < GIO_DONG_CUA, ""
+    dang = luc[:10] == ngay and int(luc[11:13]) < GIO_DONG_CUA
+    return dang, luc[11:16] if dang else ""
+
+
+def tong_hop(kho, luot, ten, st, bay_gio, nguon=()):
     nay, ds_ngay = bay_gio.date().isoformat(), lambda k: sorted({r["d"] for r in kho[k] if r["s"] == st})
     cua = {k: [r for r in v if r["s"] == st] for k, v in kho.items() if k in LOAI}
     ra = dict(st=st, ten=re.sub(r"^BHX_\w+?_\w+?\s*-\s*", "", ten.get(st, "")), luc=bay_gio.isoformat(timespec="minutes"), nay=nay)
@@ -345,7 +354,8 @@ def tong_hop(kho, luot, ten, st, bay_gio):
             kv = [dict(s=k, ten=re.sub(r"^BHX_\w+?_\w+?\s*-\s*", "", r.get("st", "")), dt=r["dt"], b=r["b"],
                        qua=qua[k]["dt"] if k in qua else None) for k, r in ds_st.items()]
             kv.sort(key=lambda x: -x["dt"])
-        ra["rt"] = dict(ngay=d0, nay=gon(S[d0]), qua=gon(S.get(lui(1))), tuan=gon(S.get(lui(7))), moc=moc, kv=kv,
+        dang, gio = do_dang(nguon, "S" if any(r["d"] == d0 for r in cua["S"]) else "R", d0, bay_gio)
+        ra["rt"] = dict(do_dang=dang, gio=gio, ngay=d0, nay=gon(S[d0]), qua=gon(S.get(lui(1))), tuan=gon(S.get(lui(7))), moc=moc, kv=kv,
                         ngay_ds=[gon(S[d]) for d in sorted(S)[-35:]])
 
     # Tab 2
@@ -357,15 +367,15 @@ def tong_hop(kho, luot, ten, st, bay_gio):
         a, b = th(t1), th(t0)
         ngay_a = {r["d"][8:] for r in a}
         ngay_b = {r["d"][8:] for r in b}
-        do_dang = cuoi.isoformat() == nay and bay_gio.hour < GIO_DONG_CUA
-        du = ngay_a - ({nay[8:]} if do_dang else set())  # các ngày đã bán trọn
+        dang, gio = do_dang(nguon, "R", cuoi.isoformat(), bay_gio)
+        du = ngay_a - ({f"{cuoi.day:02}"} if dang else set())  # các ngày đã bán trọn
         chung = du & ngay_b
         so_ngay = ((t1 + timedelta(32)).replace(day=1) - t1).days
         cong = lambda ds, g, loc=None: sum(r["v"] for r in ds if r["g"] == g and (loc is None or r["d"][8:] in loc))
         them = sorted({r["g"] for r in a + b} - set(FMCG + FRESH))
         ra["ng"] = dict(thang=t1.month, truoc=t0.month, den=cuoi.isoformat(), so_ngay=len(ngay_a), ca_thang=so_ngay,
                         so_ngay_so=len(chung), thieu=[d for d in range(1, cuoi.day + 1) if f"{d:02}" not in ngay_a],
-                        do_dang=do_dang, du_truoc=len(ngay_b) == (t1 - t0).days,
+                        do_dang=dang, gio=gio, du_truoc=len(ngay_b) == (t1 - t0).days,
                         ds=[dict(g=g, k="FRESH" if g in FRESH else "FMCG", nay=cong(a, g), nay_so=cong(a, g, chung),
                                  truoc_so=cong(b, g, chung), truoc=cong(b, g), du_kien=cong(a, g, du) / len(du) * so_ngay if du else None)
                             for g in FMCG + them + FRESH])
@@ -470,7 +480,7 @@ def main():
     tep = sorted(f.stem for f in Path(a.thu_muc).iterdir() if f.suffix.lower() in (".xlsx", ".xlsm", ".json"))
     goi = json.dumps(goi_kho(kho, luot, ten, nguon, loi, tep, a.st), ensure_ascii=False, separators=(",", ":"))
     Path(a.ra).with_name("kho.json").write_text(goi, "utf-8")
-    ra = tong_hop(kho, luot, ten, a.st, bg)
+    ra = tong_hop(kho, luot, ten, a.st, bg, nguon)
     ra.update(nguon=nguon[::-1][:20], loi=loi, tep=tep)
     Path(a.ra).write_text(json.dumps(ra, ensure_ascii=False, separators=(",", ":")), "utf-8")
     rt = ra.get("rt")

@@ -162,6 +162,14 @@ function quyFmcg(cs, R, K) {
   return {den, den_r: lonNhat(R, r => r.d), he_so: cs.he_so_mat, co_kk: K.length > 0, thieu_nhom: R.some(r => !r.nh), trach_nhiem: tong(h, x => Math.max(0, -x.con)), hai: h};
 }
 
+// Ngày này đã bán trọn trong file chưa: xét giờ đưa file, không xét giờ đang xem
+function doDang(o, loai, ngay, luc) {
+  const l = lonNhat(o.nguon.filter(x => x.loai === LOAI[loai] && x.den >= ngay), x => x.luc);
+  if (!l) return [ngay === luc.slice(0, 10) && +luc.slice(11, 13) < GIO_DONG_CUA, ''];
+  const dang = l.slice(0, 10) === ngay && +l.slice(11, 13) < GIO_DONG_CUA;
+  return [dang, dang ? l.slice(11, 16) : ''];
+}
+
 function tongHop(o, bayGio) {
   const {kho, luot, st} = o, luc = gioVN(bayGio), nay = luc.slice(0, 10), gio = +luc.slice(11, 13), cua = {};
   for (const k in LOAI) cua[k] = kho[k].filter(r => r.s === st);
@@ -175,20 +183,21 @@ function tongHop(o, bayGio) {
     const moc = luot.S.flatMap(([l, bg]) => bg.filter(r => r.s === st && r.d === d0).map(r => ({luc: l, dt: r.dt, b: r.b})));
     const theo = d => new Map(kho.S.filter(r => r.d === d).map(r => [r.s || r.st, r])), a = theo(d0), b = theo(congNgay(d0, -1));
     const kv = a.size > 1 ? giamDan([...a].map(([s, r]) => ({s, ten: gonTen(r.st), dt: r.dt, b: r.b, qua: b.get(s)?.dt ?? null})), x => x.dt) : [];
-    ra.rt = {ngay: d0, nay: gon(S.get(d0)), qua: gon(S.get(congNgay(d0, -1))), tuan: gon(S.get(congNgay(d0, -7))), moc, kv, ngay_ds: ngay.slice(-35).map(d => gon(S.get(d)))};
+    const [dang, gioF] = doDang(o, cua.S.some(r => r.d === d0) ? 'S' : 'R', d0, luc);
+    ra.rt = {do_dang: dang, gio: gioF, ngay: d0, nay: gon(S.get(d0)), qua: gon(S.get(congNgay(d0, -1))), tuan: gon(S.get(congNgay(d0, -7))), moc, kv, ngay_ds: ngay.slice(-35).map(d => gon(S.get(d)))};
   }
 
   // Tab 2
   const R = cua.R;
   if (R.length) {
     const cuoi = lonNhat(R, r => r.d), t1 = cuoi.slice(0, 8) + '01', t0 = thangTruoc(cuoi), a = R.filter(r => r.d.startsWith(t1.slice(0, 7))), b = R.filter(r => r.d.startsWith(t0.slice(0, 7)));
-    const na = new Set(a.map(r => r.d.slice(8))), nb = new Set(b.map(r => r.d.slice(8))), dang = cuoi === nay && gio < GIO_DONG_CUA;
-    const du = new Set([...na].filter(d => !(dang && d === nay.slice(8)))), chung = new Set([...du].filter(d => nb.has(d)));
+    const na = new Set(a.map(r => r.d.slice(8))), nb = new Set(b.map(r => r.d.slice(8))), [dang, gioF] = doDang(o, 'R', cuoi, luc);
+    const du = new Set([...na].filter(d => !(dang && d === cuoi.slice(8)))), chung = new Set([...du].filter(d => nb.has(d)));
     const soNgay = new Date(Date.UTC(+t1.slice(0, 4), +t1.slice(5, 7), 0)).getUTCDate(), soTruoc = +congNgay(t1, -1).slice(8);
     const cong = (ds, g, loc) => tong(ds.filter(r => r.g === g && (!loc || loc.has(r.d.slice(8)))), r => r.v);
     const them = [...new Set([...a, ...b].map(r => r.g))].filter(g => !FMCG.includes(g) && !FRESH.includes(g)).sort();
     ra.ng = {thang: +t1.slice(5, 7), truoc: +t0.slice(5, 7), den: cuoi, so_ngay: na.size, ca_thang: soNgay, so_ngay_so: chung.size,
-      thieu: Array.from({length: +cuoi.slice(8)}, (_, i) => i + 1).filter(d => !na.has(hai(d))), do_dang: dang, du_truoc: nb.size === soTruoc,
+      thieu: Array.from({length: +cuoi.slice(8)}, (_, i) => i + 1).filter(d => !na.has(hai(d))), do_dang: dang, gio: gioF, du_truoc: nb.size === soTruoc,
       ds: [...FMCG, ...them, ...FRESH].map(g => ({g, k: FRESH.includes(g) ? 'FRESH' : 'FMCG', nay: cong(a, g), nay_so: cong(a, g, chung), truoc_so: cong(b, g, chung), truoc: cong(b, g), du_kien: du.size ? cong(a, g, du) / du.size * soNgay : null}))};
   }
 

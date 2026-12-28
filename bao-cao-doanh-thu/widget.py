@@ -16,9 +16,6 @@ def rut(d, bay_gio=None):
     theo = {x["d"]: x for x in rt.get("ngay_ds") or []}
     if ngay and nay:
         theo[ngay] = nay
-    gio = (rt["moc"][-1]["luc"] if rt.get("moc") else "") if ngay else ""
-    # Giống trang báo cáo: file xuất trong ngày, trước 22h thì ngày đó còn đang bán
-    dang = gio[:10] == ngay and gio[11:13] < "22" if gio else False
     cot, tuan = [], None
     if ngay:
         g = datetime.strptime(ngay, "%Y-%m-%d")
@@ -32,25 +29,25 @@ def rut(d, bay_gio=None):
     tong = lambda k: round(sum(x.get(k) or 0 for x in ds))
     hai = {x["de"]: x for x in (d.get("fm") or {}).get("hai") or []}
     con = lambda de: round(hai[de]["con"]) if de in hai and hai[de].get("con") is not None else None
+    # ngày chưa có file ghi 0 để cột vẫn đúng chỗ
+    thang = [round(theo.get(f"{ngay[:8]}{i:02d}", {}).get("dt") or 0) for i in range(1, int(ngay[8:10]) + 1)] if ngay else []
     return {
         "at": bay_gio.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "day": ngay,
-        "time": gio[11:16] if dang else "",
+        "time": rt.get("gio") or "",
         "rev": round(nay.get("dt") or 0),
         "bills": round(nay.get("b") or 0),
         "online": round(nay.get("on") or 0),
         "lastWeek": round(tuan["dt"]) if tuan else 0,
         "days": cot,
-        "month": ng.get("thang") or 0,
-        "monthRev": tong("nay"),
+        "month": int(ngay[5:7]) if ngay else 0,
+        "monthRev": sum(thang),
         "monthSame": tong("nay_so"),
         "prevSame": tong("truoc_so"),
         "forecast": tong("du_kien"),
         "easyLeft": con(True),
         "hardLeft": con(False),
-        # ngày chưa có file ghi 0 để cột vẫn đúng chỗ
-        "monthDays": [round(theo.get(f"{ngay[:8]}{i:02d}", {}).get("dt") or 0)
-                      for i in range(1, int(ngay[8:10]) + 1)] if ngay else [],
+        "monthDays": thang,
     }
 
 

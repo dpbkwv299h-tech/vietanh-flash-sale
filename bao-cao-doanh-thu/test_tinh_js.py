@@ -46,7 +46,7 @@ def so_sanh(thu_muc, mf, moi, cac_gio):
     ra = []
     for g, j in zip(cac_gio, js):
         kho, luot, ten, nguon, loi = T.nap(thu_muc, mf)
-        p = json.loads(json.dumps(T.tong_hop(kho, luot, ten, "31325", datetime.fromisoformat(g))))
+        p = json.loads(json.dumps(T.tong_hop(kho, luot, ten, "31325", datetime.fromisoformat(g), nguon)))
         p.update(nguon=nguon[::-1][:20], loi=loi, tep=[])
         ra += [f"{g} {x}" for x in khac(p, j)]
     return ra

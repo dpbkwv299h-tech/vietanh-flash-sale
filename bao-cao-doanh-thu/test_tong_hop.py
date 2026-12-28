@@ -66,8 +66,8 @@ class Test(unittest.TestCase):
             mf = dung(d, bo)
             for ten, nd in (them or {}).items():
                 (Path(d) / ten).write_bytes(nd)
-            kho, luot, ten, _, loi = t.nap(d, mf)
-        return t.tong_hop(kho, luot, ten, "31325", datetime(2026, 12, 28, gio, tzinfo=t.VN)), loi
+            kho, luot, ten, nguon, loi = t.nap(d, mf)
+        return t.tong_hop(kho, luot, ten, "31325", datetime(2026, 12, 28, gio, tzinfo=t.VN), nguon), loi
 
     def test_realtime_file_moi_nhat_va_dien_bien(self):
         r = self.chay()[0]["rt"]
@@ -141,8 +141,13 @@ class Test(unittest.TestCase):
     def test_ngay_do_dang_chi_so_sau_gio_dong_cua(self):
         lay = lambda gio: next(x for x in self.chay(gio)[0]["ng"]["ds"] if x["g"] == "Thịt")["du_kien"]
         self.assertEqual((lay(14), lay(22)), (310e6, 310e6))
-        self.assertTrue(self.chay(14)[0]["ng"]["do_dang"])
-        self.assertFalse(self.chay(22)[0]["ng"]["do_dang"])
+        # file đưa lên lúc 12h: đến 22h ngày đó vẫn chưa trọn
+        for gio in (14, 22):
+            ra = self.chay(gio)[0]
+            self.assertEqual((ra["ng"]["do_dang"], ra["ng"]["gio"], ra["rt"]["do_dang"], ra["rt"]["gio"]), (True, "12:00", True, "12:00"))
+        hoi = lambda luc: t.do_dang([dict(loai=t.LOAI["R"], luc=luc, den="2026-12-28")], "R", "2026-12-28", datetime(2026, 12, 29, 9, tzinfo=t.VN))
+        self.assertEqual(hoi("2026-12-28T20:27+07:00"), (True, "20:27"))
+        self.assertEqual([hoi(x)[0] for x in ("2026-12-28T22:10+07:00", "2026-12-29T08:00+07:00")], [False, False])
 
     def test_kiem_ke_xuat_rieng_tung_nganh(self):
         with tempfile.TemporaryDirectory() as d:
