@@ -32,9 +32,6 @@ main{padding-bottom:48px}
 .kv b{display:block;font-size:21px;line-height:1.25}.kv span{font-size:13px;color:var(--mute)}.kv small{display:block;font-size:13px}
 .up{color:var(--up)}.dn{color:var(--dn)}td.up{background:var(--upb)}td.dn{background:var(--dnb)}
 .warn{background:light-dark(#fff4cc,#3a3210);border-radius:8px;padding:10px 14px;margin:16px 0 0;font-size:14px}
-.cols{display:flex;align-items:flex-end;gap:2px;height:190px;border-bottom:1px solid var(--line)}
-.cols i{flex:1;background:var(--bar0);border-radius:4px 4px 0 0;min-height:2px}.cols i.m{background:var(--bar)}.cols i:hover,.cols i:focus{opacity:.7}
-.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 #tip{min-height:22px;font-size:13.5px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
@@ -84,12 +81,10 @@ const TAB=[['realtime','Doanh thu realtime',rt],['nganh-hang','Theo ngành hàng
 
 function rt(){
  const r=D.rt;if(!r)return trong('Chưa có doanh thu','Bỏ file Doanh thu theo siêu thị vào thư mục Drive.');
- const n=r.nay,la=r.ngay===D.nay,g=x=>x&&x.b?x.dt/x.b:null,mx=Math.max(...r.ngay_ds.map(x=>x.dt)),t=r.ngay.slice(0,7),td=r.ngay_ds.filter(x=>x.d.startsWith(t));
+ const n=r.nay,la=r.ngay===D.nay,g=x=>x&&x.b?x.dt/x.b:null,t=r.ngay.slice(0,7),td=r.ngay_ds.filter(x=>x.d.startsWith(t));
  const dang=r.do_dang,sv=(l,o)=>o?dang?[l.replace('So','Đạt so'),pc(n.dt,o.dt),'của '+tien(o.dt)+' cả ngày','']:[l,tl(n.dt,o.dt),tien(o.dt),'']:[l,'–','chưa có số ngày này',''];
  return (la?'':`<p class="warn">Chưa có file của hôm nay (${dm(D.nay)}). Đang hiện ngày gần nhất có số: <b>${dm(r.ngay)}</b>.</p>`)+
- `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu ${la?'hôm nay':'ngày '+dm(r.ngay)}${dang?', '+(r.gio?'đến '+r.gio:'tạm tính'):''}</p><div class="big">${tr(n.dt)} triệu</div></div>
- <div><div class="cols" id="cols">${r.ngay_ds.map((x,i)=>`<i tabindex="0" data-i="${i}" class="${x.d.startsWith(t)?'m':''}" style="height:${x.dt/mx*100}%" aria-label="${dm(x.d)}: ${tien(x.dt)}"></i>`).join('')}</div>
- <div class="ax"><span>${dm(r.ngay_ds[0].d)}</span><span>${dm(r.ngay)}</span></div><div id="tip" class="sub" style="margin:0">Chạm vào cột để xem từng ngày. Cột đậm là tháng này.</div></div></div>`+
+ `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu ${la?'hôm nay':'ngày '+dm(r.ngay)}${dang?', '+(r.gio?'đến '+r.gio:'tạm tính'):''}</p><div class="big">${tr(n.dt)} triệu</div></div></div>`+
  kv([['Lượt bill',n.b==null?'–':nf(n.b),r.qua&&r.qua.b?dang?'đạt '+pc(n.b,r.qua.b)+' hôm trước':tl(n.b,r.qua.b)+' so hôm trước':'',''],['Giá trị bill',tien(g(n)),g(r.qua)?tl(g(n),g(r.qua))+' so hôm trước':'',g(r.qua)?cls(g(n)-g(r.qua)):''],sv('So với hôm trước',r.qua),sv('So cùng thứ tuần trước',r.tuan),['Lũy kế tháng '+(+t.slice(5)),tr(sum(td,x=>x.dt))+' triệu',td.length+' ngày có số',''],['Doanh thu online',n.on==null?'–':tien(n.on),n.on==null?'':pc(n.on,n.dt)+' doanh thu','']])+
  tuan(r,dang)+thangNay(td,r.ngay,dang)+
  (r.moc.length>1?`<h2>Diễn biến trong ngày</h2><p class="sub">Mỗi dòng là một lần đưa file lên Drive.</p>`+bang(['Lúc','Doanh thu','Tăng thêm','Bill'],r.moc.map((m,i)=>`<tr><td>${gio(m.luc)}</td><td>${nf(m.dt)}</td><td>${i?'+'+nf(m.dt-r.moc[i-1].dt):'–'}</td><td>${nf(m.b)}</td></tr>`).reverse()):'')+
@@ -186,7 +181,6 @@ function mo(){
  const t=tab();
  for(const b of $('nav').children){const c=b.dataset.t===t[0];b.setAttribute('aria-selected',c);if(c)$('nav').scrollLeft=b.offsetLeft-$('nav').offsetLeft-60}
  $('main').innerHTML=t[2]();
- const c=$('cols');if(c){const f=e=>{const x=D.rt.ngay_ds[e.target.dataset?.i];if(x)$('tip').textContent=`${dm(x.d)}: ${tien(x.dt)}${x.b?', '+nf(x.b)+' bill':''}`};c.onpointerover=c.onclick=f;c.addEventListener('focusin',f)}
 }
 /* Vẽ tab đang xem ra ảnh: đọc vị trí từng khối và từng chữ trên trang rồi vẽ lại lên canvas */
 function veAnh(){
