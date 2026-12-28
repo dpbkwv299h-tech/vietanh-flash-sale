@@ -147,7 +147,7 @@ def doc_excel(duong, luc):
         elif loai in "CM":
             if loai == "C":
                 v = next(j for j, c in enumerate(dau) if c.startswith("thanh tien phai thu khach hang"))
-                m, n, q = cot("ma san pham"), cot("ten san pham", bat_buoc=True), cot("so luong", "sl", "so luong ban")
+                m, n, q = cot("ma san pham"), cot("ten san pham", bat_buoc=True), cot("sl thuc xuat", "tong sl ban", "so luong", "sl", "so luong ban")
             else:
                 v, m, n, q = cot("tong doanh thu"), cot("ma model"), cot("model", bat_buoc=True), cot("tong so luong")
             d, g, nh = cot("ngay xuat", "ngay"), cot("nganh hang bhx", "nganh hang"), cot("nhom hang", "ten nhom hang", "ma nhom hang")

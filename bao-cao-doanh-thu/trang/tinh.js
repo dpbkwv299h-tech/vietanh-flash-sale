@@ -92,7 +92,7 @@ function docBang(bang, luc, goc) {
     const d = can('ngay xuat', 'ngay'), g = cot('nganh hang bhx'), v = cot('doanh thu'), nh = cot('nhom hang');
     for (const r of than) { const n = docNgay(lay(r, d)); if (n && chu(r, g)) them(r, n, {g: nganh(r[g]), nh: boMa(chu(r, nh)), v: so(r, v)}) }
   } else if (loai === 'C' || loai === 'M') {
-    const [v, m, n, q] = loai === 'C' ? [tim(c => c.startsWith('thanh tien phai thu khach hang')), cot('ma san pham'), can('ten san pham'), cot('so luong', 'sl', 'so luong ban')]
+    const [v, m, n, q] = loai === 'C' ? [tim(c => c.startsWith('thanh tien phai thu khach hang')), cot('ma san pham'), can('ten san pham'), cot('sl thuc xuat','tong sl ban','so luong','sl','so luong ban')]
       : [cot('tong doanh thu'), cot('ma model'), can('model'), cot('tong so luong')];
     const d = cot('ngay xuat', 'ngay'), g = cot('nganh hang bhx', 'nganh hang'), nh = cot('nhom hang', 'ten nhom hang', 'ma nhom hang'), gv = cot('tong gia von', 'thanh tien gia von', 'tong tien gia von');
     if (gv === null && dau.some(c => c.includes('gia von'))) ghi.push('có cột giá vốn nhưng chưa rõ là đơn giá hay tổng tiền, nên chưa dùng');
