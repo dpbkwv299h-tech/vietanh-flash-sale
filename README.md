@@ -21,6 +21,8 @@ Nên gửi kèm file hôm qua và file cùng thứ tuần trước để có ph�
 
     cd bao-cao-doanh-thu && python3 tong_hop.py ket-qua/nguon --ra trang/data.json
 
+Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư mục Google Drive mỗi phút; có file mới thì tải riêng file đó, cộng vào `kho.json` và tính lại ngay trong trình duyệt bằng `trang/tinh.js`. `tinh.js` là bản JavaScript của `tong_hop.py`: sửa công thức phải sửa cả hai, `test_tinh_js.py` kiểm hai bên ra cùng kết quả. `xlsx.mini.min.js` là SheetJS 0.18.5 (Apache-2.0).
+
 | Tab | File cần có |
 |---|---|
 | Doanh thu realtime | Doanh thu theo siêu thị |

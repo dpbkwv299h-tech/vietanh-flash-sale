@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Báo cáo cửa hàng 31325</title>
-<meta name="claude:search" content="Báo cáo vận hành một siêu thị Bách Hóa Xanh, 5 tab: doanh thu realtime, doanh thu theo ngành hàng so với tháng trước, doanh thu và giá vốn từng SKU theo nhóm hàng, hủy hàng cộng mất mát kiểm kê, MMKK hàng FMCG với nhóm dễ mất và ít mất. Giao diện xanh lá, dùng được trên điện thoại.">
+<meta name="claude:search" content="Báo cáo vận hành một siêu thị Bách Hóa Xanh, 5 tab: doanh thu realtime, doanh thu theo ngành hàng so với tháng trước, doanh thu và giá vốn từng SKU theo nhóm hàng, hủy hàng cộng mất mát kiểm kê, MMKK hàng FMCG với nhóm dễ mất và ít mất. Trang tự làm mới khi thư mục Google Drive có file mới. Giao diện xanh lá, dùng được trên điện thoại.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1410);--soft:light-dark(#f1f6f3,#15211b);--ink:light-dark(#14231c,#e8f1ec);--mute:light-dark(#56675e,#9bb0a5);--line:light-dark(#d9e4de,#26372f);--brand:#00703a;--bar:light-dark(#00873f,#35b873);--bar0:light-dark(#b5cfc0,#3b5647);--up:light-dark(#1e7b45,#5fd08c);--upb:light-dark(#e3f4ea,#173826);--dn:light-dark(#c00000,#ff8a8a);--dnb:light-dark(#fbe4e4,#412122);--yel:#ffd400}
@@ -10,11 +10,11 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,'Segoe UI',sans-serif;overflow-x:clip}
 .w{max-width:1180px;margin:0 auto;padding-inline:16px}
 header{background:var(--brand);color:#fff;padding-block:18px 0}
-header p{margin:4px 0 14px;font-size:14px}
+header p{margin:4px 0 10px;font-size:14px}
 h1{margin:0;font-size:clamp(20px,4vw,32px);line-height:1.1}h2{font-size:19px;line-height:1.25;margin:30px 0 4px}
-.dau{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-#chup,.ovh button{flex:none;font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:#00562d;cursor:pointer}
-#chup:disabled{opacity:.7}
+#chup,#moi,.ovh button{flex:none;font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:#00562d;cursor:pointer}
+#chup:disabled,#moi:disabled{opacity:.7}
+.nut{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}#tt{flex:1 1 120px;margin:0;font-size:14px;line-height:1.35}
 [hidden]{display:none!important}
 dialog{width:min(720px,100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:12px;background:var(--bg);color:var(--ink);overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -56,11 +56,13 @@ summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 footer{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
 @media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 5px;font-size:13px}.h{display:none}}
 </style></head><body>
-<header><div class="w"><div class="dau"><div><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p></div><button type="button" id="chup" hidden>Chụp ảnh</button></div>
+<header><div class="w"><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p>
+<div class="nut"><p id="tt" role="status"></p><button type="button" id="moi" hidden>Làm mới</button><button type="button" id="chup" hidden>Chụp ảnh</button></div>
 <nav role="tablist" id="nav"></nav></div></header>
 <main class="w" id="main"></main>
 <footer class="w" id="ft"></footer>
 <dialog id="ov" aria-labelledby="ovT"><div class="ovh"><b id="ovT">Ảnh báo cáo</b><button type="button" id="ovL" hidden>Lưu ảnh</button><button type="button" id="ovX">Đóng</button></div><p id="ovN" role="status"></p><div class="ovi"><img id="ovI" alt=""></div></dialog>
+<script src="tinh.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -202,7 +204,57 @@ $('ovX').onclick=()=>$('ov').close();
 $('nav').innerHTML=TAB.map(t=>`<button role="tab" type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b&&D){location.hash=b.dataset.t;mo()}};
 addEventListener('hashchange',()=>D&&mo());
-fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;$('chup').hidden=false;
- $('ft').innerHTML=(j.loi.length?`<p><b>Cần xem lại:</b> ${j.loi.map(esc).join('; ')}</p>`:'')+`<details><summary>Các file đã dùng (${j.nguon.length})</summary>${j.nguon.map(n=>`<div>${esc(n.loai)}: ${esc(n.ten)}${n.luc?' · đưa lên '+gio(n.luc):''}</div>`).join('')}</details>`;mo()}).catch(()=>{$('luc').textContent='Không tải được số liệu. Hãy tải lại trang.'});
+const hien=(j,giu)=>{
+ const y=scrollY,o={},ds=giu?[...$('main').querySelectorAll('details[open]>summary>b')].map(b=>b.textContent):[];
+ if(giu)for(const i of['q','g','s'])if($(i))o[i]=$(i).value;
+ D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;$('chup').hidden=$('moi').hidden=false;
+ $('ft').innerHTML=(j.loi.length?`<p><b>Cần xem lại:</b> ${j.loi.map(esc).join('; ')}</p>`:'')+`<details><summary>Các file đã dùng (${j.nguon.length})</summary>${j.nguon.map(n=>`<div>${esc(n.loai)}: ${esc(n.ten)}${n.luc?' · đưa lên '+gio(n.luc):''}</div>`).join('')}</details>`;
+ mo();
+ if(giu)setTimeout(()=>{let e;for(const i in o)if(e=$(i)){e.value=o[i];if(e.value!==o[i])e.value='';e.oninput?.()}for(const b of $('main').querySelectorAll('details>summary>b'))if(ds.includes(b.textContent))b.closest('details').open=true;scrollTo(0,y)});
+};
+/* Tự làm mới: hỏi Drive mỗi phút; có file chưa tính thì tải riêng file đó, cộng vào kho.json rồi tính lại ngay trong trang */
+const DRIVE='Google Drive',THU_MUC='1QJT9AcIwkaGs7TdczPRA6G7JXxhXYXYH',GSHEET='application/vnd.google-apps.spreadsheet',XL='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let mcp=null,kho=null,ban=false,hen=0,hong=0,thu={},tep0=[];
+const khoa=f=>f.id+'_'+f.modifiedTime.replace(/\D/g,''),tt=t=>{$('tt').textContent=t},gioNay=()=>Tinh.gioVN(Date.now()).slice(11,16);
+const moc=t=>t.slice(0,10)+(+t.slice(11,13)>=20)+(+t.slice(11,13)>=22);
+const LOI={needs_reauth:'Google Drive cần kết nối lại trong Cài đặt → Trình kết nối của Claude.',server_not_connected:'Chưa kết nối Google Drive trong Claude nên trang chưa tự làm mới được.',selection_required:'Có nhiều kết nối Google Drive, hãy chọn một rồi bấm Làm mới.',not_in_manifest:'Trang chưa được phép đọc Google Drive. Bấm Làm mới để cho phép.',consent_required:'Trang chưa được phép đọc Google Drive. Bấm Làm mới để cho phép.',approval_required:'Cần bạn cho phép đọc Google Drive. Bấm Làm mới.',blocked_by_policy:'Tài khoản này không cho trang đọc Google Drive.',held_export:'Trang này chưa đọc được Google Drive.'};
+const goi=async(t,i)=>{const r=await mcp.callTool(DRIVE,t,i,{cache:false});let p=r.payload;if(typeof p==='string')try{p=JSON.parse(p)}catch(e){}return{r,p}};
+async function lietKe(){
+ const l=[];let t='';
+ for(let n=0;n<20;n++){const{p}=await goi('search_files',{query:`parentId = '${THU_MUC}'`,excludeContentSnippets:true,pageSize:100,orderBy:'modifiedTime desc',...(t?{pageToken:t}:{})});
+  if(!p||typeof p!=='object')throw Error('danh sách file');l.push(...(p.files||[]));t=p.nextPageToken;if(!t||!(p.files||[]).length)break}
+ return [...new Map(l.filter(f=>f.mimeType===GSHEET||/\.xls[xm]$/i.test(f.title)).map(f=>[khoa(f),f])).values()].sort((a,b)=>a.modifiedTime<b.modifiedTime?-1:1);
+}
+async function taiFile(f){
+ const{r,p}=await goi('download_file_content',{fileId:f.id,...(f.mimeType===GSHEET?{exportMimeType:XL}:{})});
+ const b=[p?.content,...(r.content||[]).map(c=>c.resource?.blob)].find(x=>typeof x==='string'&&/^UEsD/.test(x));
+ if(!b)throw Error('nội dung file');return Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0));
+}
+const nap=u=>new Promise((k,l)=>{const e=document.createElement('script');e.src=u;e.onload=k;e.onerror=()=>l(Error(u));document.head.append(e)});
+async function kiem(bam){
+ if(ban||!D||!mcp)return;ban=true;clearTimeout(hen);$('moi').disabled=true;let tiep=60e3;
+ try{
+  if(bam){tt('Đang xem Drive có file mới không…');if(Object.keys(thu).length)kho=null;thu={}}
+  const co=new Set(kho?kho.tep:tep0),moi=(await lietKe()).filter(f=>!co.has(khoa(f))&&(thu[khoa(f)]||0)<3);
+  if(moi.length||bam||moc(Tinh.gioVN(Date.now()))!==moc(D.luc)){
+   if(!kho){const r=await fetch('kho.json');if(!r.ok)throw Error('kho.json');kho=await r.json()}
+   if(moi.length&&!window.XLSX)await nap('xlsx.mini.min.js');
+   const xong=[],sai=[];let i=0;
+   for(const f of moi){tt(`Có ${moi.length} file mới, đang đọc ${++i}/${moi.length}…`);let b;
+    try{b=await taiFile(f)}catch(e){if(e?.code&&e.code!=='tool_error'&&e.code!=='response_too_large')throw e;thu[khoa(f)]=(thu[khoa(f)]||0)+1;sai.push(f.title.trim());if(thu[khoa(f)]<3)break;continue}/* giữ đúng thứ tự: file cũ chưa đọc được thì chưa cộng file sau */
+    Tinh.napExcel(XLSX,kho,b,f.modifiedTime,f.title);kho.tep.push(khoa(f));xong.push(f)}
+   if(xong.length||bam&&!sai.length||!moi.length)hien(Tinh.tongHop(kho,Date.now()),true);
+   tt((xong.length?`Đã cập nhật ${xong.length} file mới lúc ${gioNay()}.`:sai.length?'':`Chưa có file mới. Kiểm tra lúc ${gioNay()}.`)+(sai.length?` Chưa tải được: ${sai.join(', ')}.`:''));
+  }else if(!/^Đã cập nhật|^ ?Chưa tải/.test($('tt').textContent))tt(`Tự làm mới khi có file. Kiểm tra lúc ${gioNay()}.`);
+  hong=0;
+ }catch(e){
+  console.error(e);const c=e?.code;tt(LOI[c]||'Chưa hỏi được Google Drive. Trang sẽ tự thử lại.');
+  tiep=LOI[c]?0:Math.max(e?.retryAfterMs||0,60e3*2**Math.min(++hong,4));
+ }
+ ban=false;$('moi').disabled=false;if(tiep)hen=setTimeout(()=>document.hidden?hen=0:kiem(),tiep);else hen=-1;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hen===0)kiem()});
+$('moi').onclick=()=>mcp?kiem(true):tt('Bản xem này không đọc được Google Drive. Hãy mở trang trong ứng dụng hoặc web Claude.');
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{tep0=j.tep||[];hien(j);try{mcp=await window.claude?.use?.('mcp')}catch(e){}kiem()}).catch(e=>{console.error(e);$('luc').textContent='Không tải được số liệu. Hãy tải lại trang.'});
 }
 </script></body></html>

@@ -84,7 +84,7 @@ def loai_file(dau):
         return "H"
     if "sl kiem dem" in co or "so tien chenh lech" in co:
         return "K"
-    if "dt fresh" in co or ("ln luy ke" in co and "thang" in co):
+    if any(c.startswith("dt fresh") for c in co) or ("ln luy ke" in co and "thang" in co):
         return "F"
     if any(c.startswith("thanh tien phai thu khach hang") for c in co) and "ma san pham" in co:
         return "C"
@@ -179,11 +179,11 @@ def doc_excel(duong, luc):
                     them(r, ng, g=chu(r, g), nh=bo_ma(chu(r, nh)), c=chu(r, m), n=chu(r, n), q=so(r, q), v=so(r, v))
         elif loai == "F":
             t, n = cot("thang", bat_buoc=True), cot("ten nganh hang", "nganh hang", bat_buoc=True)
-            a = cot("dt fresh", bat_buoc=True)
+            a = next((j for j, c in enumerate(dau) if c.startswith("dt fresh")), None)
             b = next((j for j, c in enumerate(dau) if "gia von" in c and "luy ke" in c), None)
             c = cot("ln luy ke", bat_buoc=True)
-            if b is None:
-                raise LoiDuLieu("Kết quả bán Fresh: thiếu cột giá vốn lũy kế")
+            if a is None or b is None:
+                raise LoiDuLieu("Kết quả bán Fresh: thiếu cột DT Fresh hoặc giá vốn lũy kế")
             for r in than:
                 x = re.sub(r"\D", "", chu(r, t))
                 if len(x) == 6:
@@ -253,6 +253,19 @@ def nap(thu_muc, manifest):
         except Exception as e:  # một file hỏng không được làm mất cả báo cáo
             loi.append(f"{goc}: {e}")
     return kho, luot, ten, nguon, loi
+
+
+def goi_kho(kho, luot, ten, nguon, loi, tep, st):
+    """Bản gọn để trang (tinh.js) cộng thêm file mới mà không phải tải lại mọi file cũ."""
+    ngay = max((r["d"] for k in LOAI for r in kho[k]), default=None)
+    dau = thang_truoc(date.fromisoformat(ngay)).isoformat() if ngay else ""
+    kq = {}
+    for k, ds in luot.items():  # diễn biến trong ngày chỉ cần ngày mới nhất của cửa hàng
+        cua = [(l, [r for r in bg if r["s"] == st]) for l, bg in ds]
+        moi = max((r["d"] for _, bg in cua for r in bg), default=None)
+        kq[k] = [[l.isoformat(timespec="minutes"), x] for l, bg in cua if (x := [r for r in bg if r["d"] == moi])]
+    return dict(st=st, tep=tep, kho={k: [r for r in kho[k] if r["d"] >= dau] for k in LOAI} | {"P": kho["P"]},
+                luot=kq, ten=ten, nguon=nguon, loi=loi)
 
 
 def thang_truoc(d):
@@ -454,8 +467,11 @@ def main():
     kho, luot, ten, nguon, loi = nap(a.thu_muc, mf)
     if not any(kho.values()):
         sys.exit("LỖI: chưa có dữ liệu nào đọc được. " + "; ".join(loi))
+    tep = sorted(f.stem for f in Path(a.thu_muc).iterdir() if f.suffix.lower() in (".xlsx", ".xlsm", ".json"))
+    goi = json.dumps(goi_kho(kho, luot, ten, nguon, loi, tep, a.st), ensure_ascii=False, separators=(",", ":"))
+    Path(a.ra).with_name("kho.json").write_text(goi, "utf-8")
     ra = tong_hop(kho, luot, ten, a.st, bg)
-    ra.update(nguon=nguon[::-1][:20], loi=loi)
+    ra.update(nguon=nguon[::-1][:20], loi=loi, tep=tep)
     Path(a.ra).write_text(json.dumps(ra, ensure_ascii=False, separators=(",", ":")), "utf-8")
     rt = ra.get("rt")
     print(f"Đã ghi {a.ra}. Số mới nhất: " + (f"{rt['ngay']}, doanh thu {rt['nay']['dt']:,.0f} đ" if rt else "chưa có doanh thu"))
