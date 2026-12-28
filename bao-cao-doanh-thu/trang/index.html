@@ -131,12 +131,21 @@ function hm(){
  `<div class="two">${ds('Hủy nhiều nhất',r.huy)}${ds('MMKK thiếu nhiều nhất',r.mmkk.filter(x=>x.v>0),1)}</div>`;
 }
 function fm(){
- const r=D.fm;if(!r)return trong('Chưa có MMKK hàng FMCG',`Các file kiểm kê đã có chỉ gồm ngành Fresh. Cuối ngày, xuất file <b>Kiểm kê chi tiết</b> có cả ngành FMCG rồi bỏ vào thư mục Drive. Trang sẽ tự chia nhóm dễ mất và ít mất.`);
- const mx=Math.max(1,...r.ds.map(x=>Math.abs(x.v))),V=sum(r.ds,x=>x.v),N=sum(r.ds,x=>x.nay),de=r.ds.filter(x=>x.de),it=r.ds.filter(x=>!x.de);
- const nh=l=>l.map(x=>`<details><summary><b>${esc(x.nh)}</b><span class="${mc(x.v)}">${nf(x.v)}</span><small>${esc(x.g)} · ngày ${dm(r.den)}: ${nf(x.nay)}</small><div class="trk ${x.v>0?'r':''}"><i style="width:${Math.abs(x.v)/mx*100}%"></i></div></summary>${bang(['SKU','SL lệch','Lũy kế','Ngày '+dm(r.den)],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.c)}</span></td><td>${y.q.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td class="${mc(y.v)}">${nf(y.v)}</td><td>${nf(y.nay)}</td></tr>`))}</details>`).join('')||'<p class="sub">Không có nhóm nào.</p>';
- return cn(r.den)+`<div class="hero"><div><p class="sub" style="margin:0">MMKK FMCG lũy kế tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big ${mc(V)}">${nf(V)} đ</div></div><p style="margin:0">${NOTE} Nhóm dễ mất là số nhóm ít nhất gom đủ 80% tổng tiền thiếu; các nhóm còn lại là ít mất.</p></div>`+
- kv([['Ngày '+dm(r.den),nf(N)+' đ','',mc(N)],['Tỉ lệ / doanh thu FMCG',pc(V,r.dt,2)],['Thiếu',nf(sum(r.ds,x=>x.thieu))+' đ'],['Dư',nf(-sum(r.ds,x=>x.du))+' đ'],['Nhóm dễ mất',de.length+' / '+r.ds.length]])+
- `<div class="two"><div><h2>Nhóm dễ mất</h2>${nh(de)}</div><div><h2>Nhóm ít mất</h2>${nh(it)}</div></div>`;
+ const r=D.fm;if(!r)return trong('Chưa có chính sách MMKK FMCG','Cần file CHINH_SACH_MMKK_FMCG.json và file Doanh thu theo ngành hàng trong thư mục Drive.');
+ const C=r.co_kk,tn=r.trach_nhiem,ty=x=>(x*100).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%',ten=h=>h.de?'Nhóm DỄ mất':'Nhóm ÍT mất';
+ const the=h=>{const p=h.quy>0?Math.max(0,h.mat)/h.quy:0;return `<div><h2>${ten(h)}</h2><p class="sub">${h.de?'Giá trị cao, nhỏ gọn, dễ mang ra khỏi siêu thị.':'Giá trị thấp, cồng kềnh, khó mang ra.'}</p>
+ <div class="big ${C?(h.con<0?'dn':'up'):''}" style="font-size:32px">${nf(C?h.con:h.quy)} đ</div><p style="margin:2px 0 8px">${C?(h.con<0?'âm quỹ, phải chịu trách nhiệm':'quỹ còn lại'):'quỹ hỗ trợ, chưa trừ mất mát'}</p>
+ ${C?`<div class="trk ${p>=.8?'r':''}" style="margin:0"><i style="width:${Math.min(100,p*100)}%"></i></div><p class="sub" style="margin-top:6px">Đã dùng ${pc(Math.max(0,h.mat),h.quy,0)}: mất mát ${nf(Math.max(0,h.mat))} / quỹ ${nf(h.quy)} đ${h.mat<0?' (hàng dư nhiều hơn thiếu)':''}</p>`:''}</div>`};
+ const con=x=>x.quy-Math.max(0,x.mat),d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(s||x.ten)}</td><td>${s?'':ty(x.ty_le)}</td><td class="h">${tr(x.dt)}</td><td>${k(x.quy)}</td><td class="${C?mc(x.mat):''}">${C?k(x.mat):'–'}</td><td class="${C?cls(con(x)):''}">${C?k(con(x)):'–'}</td><td class="h">${k(x.quy_nay)}</td><td class="h">${C?k(x.mat_nay):'–'}</td></tr>`;
+ const nh=h=>{const l=h.ds.flatMap(x=>x.nhom).sort((a,b)=>b.v-a.v),mx=Math.max(1,...l.map(x=>Math.abs(x.v)));return `<div><h2>${ten(h)}: từng nhóm hàng</h2>`+(l.map(x=>`<details><summary><b>${esc(x.nh)}</b><span class="${mc(x.v)}">${nf(x.v)}</span><small>${esc(x.g)} · ngày ${dm(r.den)}: ${nf(x.nay)}</small><div class="trk ${x.v>0?'r':''}"><i style="width:${Math.abs(x.v)/mx*100}%"></i></div></summary>${bang(['SKU','SL lệch','Lũy kế','Ngày '+dm(r.den)],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.c)}</span></td><td>${y.q.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td class="${mc(y.v)}">${nf(y.v)}</td><td>${nf(y.nay)}</td></tr>`))}</details>`).join('')||'<p class="sub">Không có chênh lệch.</p>')+'</div>'};
+ const [a,b]=r.hai;
+ return (C?cn(r.den):`<p class="warn"><b>Chưa có kiểm kê FMCG.</b> Các file kiểm kê đã có chỉ gồm ngành Fresh nên mới tính được quỹ hỗ trợ đến ${dm(r.den)}. Cuối ngày bỏ file Kiểm kê chi tiết có ngành FMCG vào thư mục Drive để biết đã dùng bao nhiêu quỹ.</p>`)+
+ `<div class="hero"><div><p class="sub" style="margin:0">${C?'Trách nhiệm TKCX':'Quỹ hỗ trợ rủi ro'} tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big ${C?(tn>0?'dn':'up'):''}">${nf(C?tn:a.quy+b.quy)} đ</div></div><p style="margin:0">${C?(tn>0?'Tổng phần âm quỹ của từng nhóm. ':'Cả hai nhóm còn trong quỹ. '):''}Quỹ trách nhiệm = tỷ lệ hỗ trợ × doanh thu − ${ty(r.he_so)} × giá bán hàng mất. Hai nhóm không cấn trừ cho nhau, quỹ tính theo tháng, không cộng dồn, trách nhiệm không ràng max.</p></div>`+
+ (C&&r.den_r!==r.den?`<p class="warn">Doanh thu ngành mới có đến ${dm(r.den_r)} nên quỹ đang thấp hơn thực tế.</p>`:'')+
+ `<div class="two">${the(a)}${the(b)}</div>`+
+ `<h2>Quỹ theo chính sách</h2><p class="sub">Nghìn đồng, riêng doanh thu tính triệu đồng. Mất mát dương là thiếu, âm là dư.${r.thieu_nhom?' File doanh thu chưa có cột Nhóm hàng, nên doanh thu Xúc xích và Nước yến đang nằm trong "Các sản phẩm còn lại".':''} Mỹ phẩm và Làm đẹp lấy doanh thu ngành Chăm sóc cá nhân.</p>`+
+ bang(['Nhóm','Tỷ lệ','~Doanh thu','Quỹ hỗ trợ','Mất mát','Còn lại','~Quỹ '+dm(r.den),'~Mất mát '+dm(r.den)],r.hai.flatMap(h=>[d(h,ten(h)),...h.ds.map(x=>d(x))]))+
+ (C?`<div class="two">${nh(a)}${nh(b)}</div><p class="sub">Danh sách nhóm hàng và SKU hiện giá bán đầy đủ, chưa nhân ${ty(r.he_so)}.</p>`:'');
 }
 function mo(){
  const h=location.hash.slice(1),t=TAB.find(x=>x[0]===h)||TAB[0];

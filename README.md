@@ -27,6 +27,6 @@ Nên gửi kèm file hôm qua và file cùng thứ tuần trước để có ph�
 | Theo ngành hàng | Doanh thu theo ngành hàng (tháng này và tháng trước) |
 | Doanh thu / giá vốn SKU | Doanh thu chi tiết hoặc theo model; giá vốn lấy từ cột `Tổng giá vốn` hoặc file Kết quả bán Fresh |
 | Hủy hàng + MMKK | Hủy hàng, Kiểm kê chi tiết |
-| MMKK FMCG | Kiểm kê chi tiết có ngành FMCG |
+| MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |
 
-Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm "dễ mất" là số nhóm ít nhất gom đủ 80% tiền thiếu. Số liệu không đưa lên GitHub.
+Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm dễ mất, ít mất và tỷ lệ hỗ trợ đọc từ file `CHINH_SACH_MMKK_FMCG.json` trong thư mục nguồn (không đưa lên GitHub). Số liệu không đưa lên GitHub.

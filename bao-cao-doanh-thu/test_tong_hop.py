@@ -41,6 +41,9 @@ FILES = {
                    [[202612, 31325, ST, 1236, "Thịt gia cầm gia súc các loại", 100e6, 90e6, 10e6]]),
 }
 
+CS = json.dumps({"chinh_sach": {"he_so_mat": 0.5, "de": [{"ten": "Gia vị", "ty_le": 0.01, "nganh": [t.FMCG[0]]}],
+                                "it": {"ten": "Còn lại", "ty_le": 0.02}}}).encode()
+
 
 def dung(thu_muc, bo=()):
     mf = {}
@@ -94,10 +97,31 @@ class Test(unittest.TestCase):
         self.assertEqual((r["hm"]["den"], r["cuoi_ngay"]), ("2026-12-27", False))
         self.assertNotIn("Cá (Hải sản)", {d["g"] for d in r["hm"]["ds"]})
 
-    def test_fmcg_de_mat_it_mat(self):
-        r = self.chay()[0]["fm"]
-        self.assertEqual([(x["nh"], x["de"], x["v"], x["nay"]) for x in r["ds"]],
-                         [("Mì ăn liền", True, 800000, 0), ("Nước giặt", False, 50000, 50000)])
+    def test_quy_trach_nhiem_fmcg(self):
+        r = self.chay(them={"cs.json": CS})[0]["fm"]
+        de, it = r["hai"]
+        # tỷ lệ giả định: gia vị là nhóm dễ mất 1%, còn lại 2%, mất mát tính 50% giá bán
+        self.assertEqual((de["dt"], de["quy"], de["mat"], de["con"]), (15e6, 150000, 400000, -250000))
+        self.assertEqual((it["dt"], it["quy"], it["mat"], it["con"]), (2e6, 40000, 25000, 15000))
+        self.assertEqual(r["trach_nhiem"], 250000)  # phần dư 15.000 của nhóm kia không bù
+        self.assertEqual((de["mat_nay"], it["mat_nay"], it["quy_nay"]), (0, 25000, 20000))
+        self.assertEqual([n["nh"] for n in de["ds"][0]["nhom"]], ["Mì ăn liền"])
+        self.assertFalse(r["thieu_nhom"])
+
+    def test_quy_fmcg_khi_chua_co_kiem_ke(self):
+        r = self.chay(bo=("kk.xlsx",), them={"cs.json": CS})[0]["fm"]
+        self.assertEqual((r["co_kk"], r["hai"][0]["con"], r["trach_nhiem"]), (False, 150000, 0))
+
+    def test_quy_fmcg_xep_theo_nhom_va_hang_du(self):
+        cs = {"he_so_mat": 1, "de": [{"ten": "X", "ty_le": .1, "nhom": ["Xúc xích"]}], "it": {"ten": "C", "ty_le": .1}}
+        R = [dict(d="2026-12-01", g=t.FMCG[0], nh=n, v=100) for n in ("Xúc xích", "Mì")]
+        K = [dict(d="2026-12-01", g=t.FMCG[0], nh="Xúc xích", c="1", n="a", q=-1, v=-50)]
+        r = t.quy_fmcg(cs, R, K)
+        self.assertEqual([h["dt"] for h in r["hai"]], [100, 100])
+        self.assertEqual(r["hai"][0]["con"], 10)
+
+    def test_thieu_file_chinh_sach_thi_khong_co_tab(self):
+        self.assertNotIn("fm", self.chay()[0])
 
     def test_file_hong_khong_lam_mat_bao_cao(self):
         r, loi = self.chay(them={"hong.xlsx": b"abc"})

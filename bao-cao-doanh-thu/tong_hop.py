@@ -194,7 +194,7 @@ def doc_excel(duong, luc):
 
 def nap(thu_muc, manifest):
     """Đọc cả thư mục theo thứ tự thời gian đưa lên; file sau thay số của file trước."""
-    kho = {k: [] for k in LOAI}
+    kho = {k: [] for k in LOAI} | {"P": None}
     ten, nguon, loi, luot = {}, [], [], {"S": [], "C": [], "M": []}
     ds, da_nap = [], set()
     for f in Path(thu_muc).iterdir():
@@ -214,6 +214,10 @@ def nap(thu_muc, manifest):
                     continue
                 da_nap.add(nd)
                 j = json.loads(nd)
+                if "chinh_sach" in j:  # file mới nhất được dùng
+                    kho["P"] = j["chinh_sach"]
+                    nguon.append(dict(ten=goc, loai="Chính sách MMKK FMCG", luc=None))
+                    continue
                 ten.update(j.get("ten", {}))
                 for k in "SRHK":
                     for r in j.get(k, []):
@@ -255,9 +259,59 @@ def thang_truoc(d):
     return (d.replace(day=1) - timedelta(1)).replace(day=1)
 
 
+def quy_fmcg(cs, R, K):
+    """Quỹ trách nhiệm MMKK FMCG theo tháng: quỹ hỗ trợ (tỷ lệ x doanh thu) trừ mất mát (hệ số x giá bán)."""
+    la_fmcg = lambda r: r["g"] not in FRESH and r["g"] != KHONG_RO
+    R, K = [r for r in R if la_fmcg(r)], [r for r in K if la_fmcg(r)]
+    if not R and not K:
+        return None
+    thang = max(r["d"] for r in R + K)[:7]
+    R, K = ([r for r in ds if r["d"][:7] == thang] for ds in (R, K))
+    # quỹ và mất mát phải cùng kỳ: tính đến ngày kiểm kê cuối; chưa có kiểm kê thì đến ngày doanh thu cuối
+    den = max(r["d"] for r in K or R)
+    den_r = max((r["d"] for r in R if r["d"] <= den), default=None)
+    R = [r for r in R if r["d"] <= den]
+    dong = [dict(ten=x["ten"], ty_le=x["ty_le"], de=True, dt=0, dt_nay=0, v=0, nay=0, nhom={}) for x in cs["de"]]
+    dong.append(dict(ten=cs["it"]["ten"], ty_le=cs["it"]["ty_le"], de=False, dt=0, dt_nay=0, v=0, nay=0, nhom={}))
+
+    def xep(r):
+        nh = chuan(r.get("nh"))
+        for i, x in enumerate(cs["de"]):
+            if r["g"] in x.get("nganh", ()) or any(nh.startswith(chuan(t)) for t in x.get("nhom", ())):
+                return dong[i]
+        return dong[-1]
+    for r in R:
+        x = xep(r)
+        x["dt"] += r["v"]
+        x["dt_nay"] += r["v"] if r["d"] == den else 0
+    for r in K:
+        x = xep(r)
+        nay = r["v"] if r["d"] == den else 0
+        n = x["nhom"].setdefault((r["g"], r["nh"]), dict(g=r["g"], nh=r["nh"] or KHONG_RO, v=0, nay=0, sku={}))
+        y = n["sku"].setdefault(r["c"], dict(c=r["c"], n=r["n"], v=0, nay=0, q=0))
+        y["q"] += r["q"]
+        for o in (x, n, y):
+            o["v"] += r["v"]
+            o["nay"] += nay
+    for x in dong:
+        x["quy"], x["mat"] = x["ty_le"] * x["dt"], cs["he_so_mat"] * x["v"]
+        x["quy_nay"], x["mat_nay"] = x["ty_le"] * x["dt_nay"], cs["he_so_mat"] * x["nay"]
+        x["nhom"] = sorted(x["nhom"].values(), key=lambda n: -n["v"])
+        for n in x["nhom"]:
+            n["sku"] = sorted((y for y in n["sku"].values() if y["v"] or y["nay"]), key=lambda y: -y["v"])
+    hai = []
+    for de in (True, False):
+        ds = [x for x in dong if x["de"] is de]
+        t = {k: sum(x[k] for x in ds) for k in ("dt", "quy", "mat", "quy_nay", "mat_nay", "v", "nay")}
+        t["con"] = t["quy"] - max(0, t["mat"])  # hàng dư nhiều hơn thiếu thì mất mát bằng 0, không làm tăng quỹ
+        hai.append(dict(t, de=de, ds=ds))
+    return dict(den=den, den_r=den_r, he_so=cs["he_so_mat"], co_kk=bool(K), thieu_nhom=any(not r.get("nh") for r in R),
+                trach_nhiem=sum(max(0, -h["con"]) for h in hai), hai=hai)  # hai nhóm không cấn trừ cho nhau
+
+
 def tong_hop(kho, luot, ten, st, bay_gio):
     nay, ds_ngay = bay_gio.date().isoformat(), lambda k: sorted({r["d"] for r in kho[k] if r["s"] == st})
-    cua = {k: [r for r in v if r["s"] == st] for k, v in kho.items()}
+    cua = {k: [r for r in v if r["s"] == st] for k, v in kho.items() if k in LOAI}
     ra = dict(st=st, ten=re.sub(r"^BHX_\w+?_\w+?\s*-\s*", "", ten.get(st, "")), luc=bay_gio.isoformat(timespec="minutes"), nay=nay)
 
     # Tab 1
@@ -307,7 +361,9 @@ def tong_hop(kho, luot, ten, st, bay_gio):
     lp = "C" if cua["C"] else "M"
     C = cua[lp]
     nhom_nganh = {chuan(r["nh"]): r["g"] for r in R if r.get("nh")}
-    ng_sku = {r["c"]: nganh(r["g"]) for r in cua["K"] if r.get("c")}
+    # kiểm kê ghi tên ngành cũ: ưu tiên ngành của cùng nhóm hàng trong file doanh thu
+    cua["K"] = [dict(r, g=nhom_nganh.get(chuan(r["nh"])) or nganh(r["g"])) for r in cua["K"]]
+    ng_sku = {r["c"]: r["g"] for r in cua["K"] if r.get("c")}
     for r in C:
         r["g"] = nhom_nganh.get(chuan(r["nh"])) or (r["g"] if r["g"] != KHONG_RO else ng_sku.get(r["c"], KHONG_RO))
         ng_sku.setdefault(r["c"], r["g"])
@@ -348,8 +404,6 @@ def tong_hop(kho, luot, ten, st, bay_gio):
         trong = lambda ds: [r for r in ds if r["d"][:7] == den[:7]]
         H, K = [dict(r) for r in trong(H)], [dict(r) for r in trong(K)]
         so_doan = set()
-        for r in K:
-            r["g"] = nganh(r["g"])
         for r in H:
             r["g"] = nganh(r["ng"]) if r.get("ng") else ng_sku.get(r["c"])
             if not r["g"] or r["g"] == KHONG_RO:
@@ -380,26 +434,10 @@ def tong_hop(kho, luot, ten, st, bay_gio):
                         dt=sum(dt_lk.values()), dt_nay=sum(dt_nay.values()),
                         ds=[dict(g=g, dt=dt_lk[g], h=cg(H, g), m=cg(K, g), h_nay=cg(H, g, den), m_nay=cg(K, g, den)) for g in ngs],
                         huy=top(H), mmkk=top(K))
-        F = [r for r in K if r["g"] not in FRESH and r["g"] != KHONG_RO]
-        if F:
-            nh = {}
-            for r in F:
-                x = nh.setdefault((r["g"], r["nh"] or KHONG_RO), dict(g=r["g"], nh=r["nh"] or KHONG_RO, v=0, nay=0, thieu=0, du=0, sku={}))
-                x["v"] += r["v"]
-                x["nay"] += r["v"] if r["d"] == den else 0
-                x["thieu" if r["v"] > 0 else "du"] += r["v"]
-                y = x["sku"].setdefault(r["c"], dict(c=r["c"], n=r["n"], v=0, nay=0, q=0))
-                y["v"] += r["v"]
-                y["q"] += r["q"]
-                y["nay"] += r["v"] if r["d"] == den else 0
-            ds = sorted(nh.values(), key=lambda x: -x["v"])
-            mat = sum(x["v"] for x in ds if x["v"] > 0)
-            don = 0
-            for x in ds:  # dễ mất: ít nhóm nhất gom đủ 80% số tiền mất
-                x["de"] = x["v"] > 0 and don < 0.8 * mat
-                don += max(x["v"], 0)
-                x["sku"] = sorted((y for y in x["sku"].values() if y["v"] or y["nay"]), key=lambda y: -y["v"])
-            ra["fm"] = dict(den=den, dt=sum(v for g, v in dt_lk.items() if g not in FRESH), ds=ds)
+    if kho.get("P"):
+        ra["fm"] = quy_fmcg(kho["P"], [r for r in R if r["d"] <= han], [r for r in cua["K"] if r["d"] <= han])
+        if not ra["fm"]:
+            del ra["fm"]
     return ra
 
 
