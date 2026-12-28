@@ -11,7 +11,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pr
 .w{max-width:1180px;margin:0 auto;padding-inline:16px}
 header{background:var(--brand);color:#fff;padding-block:18px 0}
 header p{margin:4px 0 14px;font-size:14px}
-h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.1}h2{font-size:19px;line-height:1.25;margin:30px 0 4px}
+h1{margin:0;font-size:clamp(20px,4vw,32px);line-height:1.1}h2{font-size:19px;line-height:1.25;margin:30px 0 4px}
+.dau{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#chup,.ovh button{flex:none;font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:#00562d;cursor:pointer}
+#chup:disabled{opacity:.7}
+[hidden]{display:none!important}
+dialog{width:min(720px,100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:12px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(0,0,0,.6)}
+.ovh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--brand);color:#fff}.ovh b{flex:1}
+#ovN{margin:10px 14px;font-size:14px}.ovi{overflow:auto;padding:0 14px 14px}.ovi img{display:block;width:100%;border:1px solid var(--line)}
 nav{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none}
 nav button{flex:none;font:600 14px/1.2 inherit;font-family:inherit;min-height:46px;padding:0 14px;border:0;border-radius:8px 8px 0 0;background:transparent;color:#fff;cursor:pointer}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 4px var(--yel)}
@@ -48,10 +56,11 @@ summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 footer{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
 @media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 5px;font-size:13px}.h{display:none}}
 </style></head><body>
-<header><div class="w"><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p>
+<header><div class="w"><div class="dau"><div><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p></div><button type="button" id="chup" hidden>Chụp ảnh</button></div>
 <nav role="tablist" id="nav"></nav></div></header>
 <main class="w" id="main"></main>
 <footer class="w" id="ft"></footer>
+<dialog id="ov" aria-labelledby="ovT"><div class="ovh"><b id="ovT">Ảnh báo cáo</b><button type="button" id="ovL" hidden>Lưu ảnh</button><button type="button" id="ovX">Đóng</button></div><p id="ovN" role="status"></p><div class="ovi"><img id="ovI" alt=""></div></dialog>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -147,16 +156,53 @@ function fm(){
  bang(['Nhóm','Tỷ lệ','~Doanh thu','Quỹ hỗ trợ','Mất mát','Còn lại','~Quỹ '+dm(r.den),'~Mất mát '+dm(r.den)],r.hai.flatMap(h=>[d(h,ten(h)),...h.ds.map(x=>d(x))]))+
  (C?`<div class="two">${nh(a)}${nh(b)}</div><p class="sub">Danh sách nhóm hàng và SKU hiện giá bán đầy đủ, chưa nhân ${ty(r.he_so)}.</p>`:'');
 }
+const tab=()=>TAB.find(x=>x[0]===location.hash.slice(1))||TAB[0];
 function mo(){
- const h=location.hash.slice(1),t=TAB.find(x=>x[0]===h)||TAB[0];
+ const t=tab();
  for(const b of $('nav').children){const c=b.dataset.t===t[0];b.setAttribute('aria-selected',c);if(c)$('nav').scrollLeft=b.offsetLeft-$('nav').offsetLeft-60}
  $('main').innerHTML=t[2]();
  const c=$('cols');if(c){const f=e=>{const x=D.rt.ngay_ds[e.target.dataset?.i];if(x)$('tip').textContent=`${dm(x.d)}: ${tien(x.dt)}${x.b?', '+nf(x.b)+' bill':''}`};c.onpointerover=c.onclick=f;c.addEventListener('focusin',f)}
 }
+/* Vẽ tab đang xem ra ảnh: đọc vị trí từng khối và từng chữ trên trang rồi vẽ lại lên canvas */
+function veAnh(){
+ const M=$('main'),R=M.getBoundingClientRect(),W=Math.ceil(R.width),H0=104,H=Math.ceil(R.height)+H0,g=getComputedStyle;
+ const S=Math.min(3,Math.sqrt(16e6/(W*H)),16000/H),cv=document.createElement('canvas');cv.width=Math.floor(W*S);cv.height=Math.floor(H*S);
+ const x=cv.getContext('2d'),trongSuot=c=>c==='transparent'||/, 0\)$|\/ 0\)$/.test(c),F="'Be Vietnam Pro',system-ui,sans-serif";
+ x.scale(S,S);x.fillStyle=g(document.body).backgroundColor;x.fillRect(0,0,W,H);
+ x.fillStyle='#00703a';x.fillRect(0,0,W,92);x.fillStyle='#fff';
+ x.font='700 20px '+F;x.fillText('Báo cáo cửa hàng '+D.st,16,30);x.font='600 15px '+F;x.fillText(tab()[1],16,54);x.font='400 13px '+F;x.fillText($('luc').textContent,16,76,W-32);
+ const an=e=>{const d=e.closest('details:not([open])');return d&&!e.closest('summary')},X=v=>v-R.left,Y=v=>v-R.top+H0;
+ for(const e of M.querySelectorAll('*')){
+  const r=e.getBoundingClientRect();if(!r.width||!r.height||an(e))continue;const c=g(e);
+  if(!trongSuot(c.backgroundColor)){x.fillStyle=c.backgroundColor;x.beginPath();x.roundRect(X(r.left),Y(r.top),r.width,r.height,['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>Math.min(parseFloat(c['border'+k+'Radius'])||0,r.width/2,r.height/2)));x.fill()}
+  for(const [k,y] of[['Top',r.top],['Bottom',r.bottom]]){const w=parseFloat(c['border'+k+'Width']);if(w&&c['border'+k+'Style']!=='none'){x.fillStyle=c['border'+k+'Color'];x.fillRect(X(r.left),Y(k==='Top'?y:y-w),r.width,w)}}
+ }
+ const tw=document.createTreeWalker(M,NodeFilter.SHOW_TEXT),rg=document.createRange();
+ for(let n;n=tw.nextNode();){
+  const p=n.parentElement;if(!n.data.trim()||an(p))continue;const c=g(p),ph=c.textAlign==='right';
+  x.font=`${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;x.fillStyle=c.color;x.textAlign=ph?'right':'left';if('letterSpacing' in x)x.letterSpacing=c.letterSpacing==='normal'?'0px':c.letterSpacing;
+  for(const m of n.data.matchAll(/\S+/g)){rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);const r=rg.getClientRects()[0];if(!r||!r.width)continue;
+   const t=x.measureText(m[0]),a=t.fontBoundingBoxAscent,b=t.fontBoundingBoxDescent;x.fillText(m[0],X(ph?r.right:r.left),Y(r.top)+(r.height-a-b)/2+a)}
+ }
+ return cv;
+}
+let taiVe=null,anh=null;
+(async()=>{try{taiVe=await window.claude?.use?.('downloads')}catch(e){}if($('ov').open)$('ovL').hidden=!taiVe||!anh})();
+$('chup').onclick=async()=>{
+ const b=$('chup');b.disabled=true;b.textContent='Đang chụp…';
+ try{await document.fonts.ready;const fl=$('main').querySelector('.flt');let cv;if(fl)fl.hidden=true;try{cv=veAnh()}finally{if(fl)fl.hidden=false}anh=await new Promise((k,l)=>cv.toBlob(z=>z?k(z):l(Error('toBlob')),'image/png'));
+  anh.ten=`BaoCao_${D.st}_${tab()[0]}_${D.luc.slice(0,16).replace(/[-:]/g,'').replace('T','_')}.png`;
+  $('ovI').src=cv.toDataURL('image/png');$('ovI').alt='Ảnh tab '+tab()[1];$('ovL').hidden=!taiVe;
+  $('ovN').textContent=(taiVe?'Bấm Lưu ảnh để tải về máy. ':'')+'Trên điện thoại, nhấn giữ vào ảnh rồi chọn lưu. Trên máy tính, bấm chuột phải để lưu.';$('ov').showModal();
+ }catch(e){console.error(e);b.textContent='Chưa chụp được';b.disabled=false;setTimeout(()=>b.textContent='Chụp ảnh',2500);return}
+ b.disabled=false;b.textContent='Chụp ảnh';
+};
+$('ovL').onclick=async()=>{try{await taiVe.save({filename:anh.ten,data:anh});$('ovN').textContent='Đã lưu '+anh.ten}catch(e){$('ovN').textContent=e?.code==='declined'?'Bạn đã hủy lưu ảnh.':'Máy này chưa cho tải về. Hãy nhấn giữ vào ảnh để lưu.'}};
+$('ovX').onclick=()=>$('ov').close();
 $('nav').innerHTML=TAB.map(t=>`<button role="tab" type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b&&D){location.hash=b.dataset.t;mo()}};
 addEventListener('hashchange',()=>D&&mo());
-fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;$('chup').hidden=false;
  $('ft').innerHTML=(j.loi.length?`<p><b>Cần xem lại:</b> ${j.loi.map(esc).join('; ')}</p>`:'')+`<details><summary>Các file đã dùng (${j.nguon.length})</summary>${j.nguon.map(n=>`<div>${esc(n.loai)}: ${esc(n.ten)}${n.luc?' · đưa lên '+gio(n.luc):''}</div>`).join('')}</details>`;mo()}).catch(()=>{$('luc').textContent='Không tải được số liệu. Hãy tải lại trang.'});
 }
 </script></body></html>
