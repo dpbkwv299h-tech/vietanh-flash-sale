@@ -132,6 +132,11 @@ class Test(unittest.TestCase):
         self.assertEqual(sorted(r["v"] for r in kho["K"]), [-20000, 70000, 800000])
         self.assertIn("Kiểm kê FMCG.xlsx", [n["ten"] for n in nguon])
 
+    def test_lich_su_trung_chi_tinh_mot_lan(self):
+        ls = json.dumps({"R": [{"s": "31325", "d": "2026-12-05", "g": "Trứng", "v": 9}]}).encode()
+        r = self.chay(them={"a.json": ls, "b.json": ls})[0]["ng"]
+        self.assertEqual(next(x["nay"] for x in r["ds"] if x["g"] == "Trứng"), 9)
+
     def test_ten_nganh(self):
         for a, b in (("Thủy hải sản các loại", "Cá (Hải sản)"), ("Rau củ các loại", "Rau Củ Quả CL"),
                      ("12 - Bia các loại", "Bia Các Loại"), ("Bánh kẹo", t.FMCG[6]), ("Hóa phẩm", t.FMCG[3]), ("", t.KHONG_RO)):

@@ -196,7 +196,7 @@ def nap(thu_muc, manifest):
     """Đọc cả thư mục theo thứ tự thời gian đưa lên; file sau thay số của file trước."""
     kho = {k: [] for k in LOAI}
     ten, nguon, loi, luot = {}, [], [], {"S": [], "C": [], "M": []}
-    ds = []
+    ds, da_nap = [], set()
     for f in Path(thu_muc).iterdir():
         if f.suffix.lower() in (".xlsx", ".xlsm", ".json") and not f.name.startswith("~"):
             g = manifest.get(f.name)
@@ -209,7 +209,11 @@ def nap(thu_muc, manifest):
     for _, luc, f, goc in sorted(ds, key=lambda x: x[:2]):
         try:
             if f.suffix.lower() == ".json":
-                j = json.loads(f.read_text("utf-8"))
+                nd = f.read_text("utf-8")
+                if nd in da_nap:  # cùng một bản lịch sử lưu dưới hai tên thì chỉ tính một lần
+                    continue
+                da_nap.add(nd)
+                j = json.loads(nd)
                 ten.update(j.get("ten", {}))
                 for k in "SRHK":
                     for r in j.get(k, []):
