@@ -13,3 +13,20 @@ Nên gửi kèm file hôm qua và file cùng thứ tuần trước để có ph�
 - Agent: `.claude/agents/bao-cao-doanh-thu.md`
 - Phần tính số: `bao-cao-doanh-thu/tinh_doanh_thu.py`
 - File Excel và mục tiêu được `.gitignore` chặn, không lên GitHub.
+
+
+## Trang báo cáo 5 tab
+
+`bao-cao-doanh-thu/tong_hop.py` đọc mọi file Excel trong một thư mục, nhận loại file theo tiêu đề cột và ghi `data.json` cho trang `bao-cao-doanh-thu/trang/index.html`:
+
+    cd bao-cao-doanh-thu && python3 tong_hop.py ket-qua/nguon --ra trang/data.json
+
+| Tab | File cần có |
+|---|---|
+| Doanh thu realtime | Doanh thu theo siêu thị |
+| Theo ngành hàng | Doanh thu theo ngành hàng (tháng này và tháng trước) |
+| Doanh thu / giá vốn SKU | Doanh thu chi tiết hoặc theo model; giá vốn lấy từ cột `Tổng giá vốn` hoặc file Kết quả bán Fresh |
+| Hủy hàng + MMKK | Hủy hàng, Kiểm kê chi tiết |
+| MMKK FMCG | Kiểm kê chi tiết có ngành FMCG |
+
+Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm "dễ mất" là số nhóm ít nhất gom đủ 80% tiền thiếu. Số liệu không đưa lên GitHub.

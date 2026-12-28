@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo cáo cửa hàng 31325</title>
+<meta name="claude:search" content="Báo cáo vận hành một siêu thị Bách Hóa Xanh, 5 tab: doanh thu realtime, doanh thu theo ngành hàng so với tháng trước, doanh thu và giá vốn từng SKU theo nhóm hàng, hủy hàng cộng mất mát kiểm kê, MMKK hàng FMCG với nhóm dễ mất và ít mất. Giao diện xanh lá, dùng được trên điện thoại.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1410);--soft:light-dark(#f1f6f3,#15211b);--ink:light-dark(#14231c,#e8f1ec);--mute:light-dark(#56675e,#9bb0a5);--line:light-dark(#d9e4de,#26372f);--brand:#00703a;--bar:light-dark(#00873f,#35b873);--bar0:light-dark(#b5cfc0,#3b5647);--up:light-dark(#1e7b45,#5fd08c);--upb:light-dark(#e3f4ea,#173826);--dn:light-dark(#c00000,#ff8a8a);--dnb:light-dark(#fbe4e4,#412122);--yel:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,'Segoe UI',sans-serif;overflow-x:clip}
+.w{max-width:1180px;margin:0 auto;padding-inline:16px}
+header{background:var(--brand);color:#fff;padding-block:18px 0}
+header p{margin:4px 0 14px;font-size:14px}
+h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.1}h2{font-size:19px;line-height:1.25;margin:30px 0 4px}
+nav{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none}
+nav button{flex:none;font:600 14px/1.2 inherit;font-family:inherit;min-height:46px;padding:0 14px;border:0;border-radius:8px 8px 0 0;background:transparent;color:#fff;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 4px var(--yel)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:-3px}
+main{padding-bottom:48px}
+.sub{color:var(--mute);font-size:13.5px;margin:0 0 12px;max-width:75ch}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:20px 36px;align-items:end;padding-top:24px}
+.big{font-size:clamp(34px,6vw,54px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px 22px;margin-top:20px;padding-block:14px;border-block:1px solid var(--line)}
+.kv b{display:block;font-size:21px;line-height:1.25}.kv span{font-size:13px;color:var(--mute)}.kv small{display:block;font-size:13px}
+.up{color:var(--up)}.dn{color:var(--dn)}td.up{background:var(--upb)}td.dn{background:var(--dnb)}
+.warn{background:light-dark(#fff4cc,#3a3210);border-radius:8px;padding:10px 14px;margin:16px 0 0;font-size:14px}
+.cols{display:flex;align-items:flex-end;gap:2px;height:190px;border-bottom:1px solid var(--line)}
+.cols i{flex:1;background:var(--bar0);border-radius:4px 4px 0 0;min-height:2px}.cols i.m{background:var(--bar)}.cols i:hover,.cols i:focus{opacity:.7}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+#tip{min-height:22px;font-size:13.5px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th{font-size:13px;font-weight:600;color:var(--mute);text-align:right;padding:8px;border-bottom:2px solid var(--brand);vertical-align:bottom}
+td{padding:8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tr.s td{background:var(--soft);font-weight:700}
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.flt input,.flt select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;flex:1 1 160px}
+details{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 4px;cursor:pointer;min-height:46px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary b::before{content:"+";display:inline-block;width:18px;color:var(--mute)}details[open]>summary b::before{content:"–"}
+summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}summary small{grid-column:1/-1;padding-left:18px;color:var(--mute);font-size:13px}
+.trk{grid-column:1/-1;height:6px;margin-left:18px;background:var(--soft);border-radius:3px}.trk i{display:block;height:100%;border-radius:3px;background:var(--bar)}.trk.r i{background:var(--dn)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
+.code{display:block;color:var(--mute);font-size:13px}
+.empty{background:var(--soft);border-radius:10px;padding:22px;margin-top:24px;max-width:760px}.empty h2{margin-top:0}
+footer{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 5px;font-size:13px}.h{display:none}}
+</style></head><body>
+<header><div class="w"><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p>
+<nav role="tablist" id="nav"></nav></div></header>
+<main class="w" id="main"></main>
+<footer class="w" id="ft"></footer>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nf=n=>(Math.round(n)||0).toLocaleString('vi-VN'),tr=n=>n==null?'–':(n/1e6).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1}),tien=n=>n==null?'–':nf(n)+' đ';
+const k=n=>n==null?'–':n?nf(n/1e3):'0';
+const pc=(a,b,d=1)=>b?(a/b*100).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d})+'%':'–';
+const dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'–',gio=t=>t?t.slice(11,16)+' '+dm(t):'–';
+const flat=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
+const cls=v=>v>0?'up':v<0?'dn':'',mc=v=>v>0?'dn':v<0?'up':'';
+const dau=(v,f)=>v>0?'▲ '+f(v):v<0?'▼ '+f(-v):'–';
+const tl=(a,b)=>a==null||!b?'–':dau(a/b-1,x=>(x*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%');
+const sum=(a,f)=>a.reduce((s,x)=>s+(f(x)||0),0);
+const kv=a=>`<div class="kv">${a.map(([l,v,s,c])=>`<div><span>${l}</span><b>${v}</b>${s?`<small class="${c||''}">${s}</small>`:''}</div>`).join('')}</div>`;
+const bang=(h,r)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th${x[0]=='~'?' class="h"':''}>${x.replace('~','')}</th>`).join('')}</tr></thead><tbody>${r.join('')}</tbody></table></div>`;
+const trong=(t,x)=>`<div class="empty"><h2>${t}</h2><p style="margin:6px 0 0">${x}</p></div>`;
+let D;
+const TAB=[['realtime','Doanh thu realtime',rt],['nganh-hang','Theo ngành hàng',ng],['sku','Doanh thu / giá vốn SKU',sku],['huy-mmkk','Hủy hàng + MMKK',hm],['mmkk-fmcg','MMKK FMCG',fm]];
+
+function rt(){
+ const r=D.rt;if(!r)return trong('Chưa có doanh thu','Bỏ file Doanh thu theo siêu thị vào thư mục Drive.');
+ const n=r.nay,la=r.ngay===D.nay,g=x=>x&&x.b?x.dt/x.b:null,mx=Math.max(...r.ngay_ds.map(x=>x.dt)),t=r.ngay.slice(0,7),td=r.ngay_ds.filter(x=>x.d.startsWith(t));
+ const sv=(l,o)=>o?[l,tl(n.dt,o.dt),tien(o.dt)+(la?' cả ngày':''),'']:[l,'–','chưa có số ngày này',''];
+ return (la?'':`<p class="warn">Chưa có file của hôm nay (${dm(D.nay)}). Đang hiện ngày gần nhất có số: <b>${dm(r.ngay)}</b>.</p>`)+
+ `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu ${la?'hôm nay, tạm tính':'ngày '+dm(r.ngay)}</p><div class="big">${tr(n.dt)} triệu</div></div>
+ <div><div class="cols" id="cols">${r.ngay_ds.map((x,i)=>`<i tabindex="0" data-i="${i}" class="${x.d.startsWith(t)?'m':''}" style="height:${x.dt/mx*100}%" aria-label="${dm(x.d)}: ${tien(x.dt)}"></i>`).join('')}</div>
+ <div class="ax"><span>${dm(r.ngay_ds[0].d)}</span><span>${dm(r.ngay)}</span></div><div id="tip" class="sub" style="margin:0">Chạm vào cột để xem từng ngày. Cột đậm là tháng này.</div></div></div>`+
+ kv([['Lượt bill',n.b==null?'–':nf(n.b),r.qua&&r.qua.b?tl(n.b,r.qua.b)+' so hôm trước':'',''],['Giá trị bill',tien(g(n)),g(r.qua)?tl(g(n),g(r.qua))+' so hôm trước':'',g(r.qua)?cls(g(n)-g(r.qua)):''],sv('So với hôm trước',r.qua),sv('So cùng thứ tuần trước',r.tuan),['Lũy kế tháng '+(+t.slice(5)),tr(sum(td,x=>x.dt))+' triệu',td.length+' ngày có số',''],['Doanh thu online',n.on==null?'–':tien(n.on),n.on==null?'':pc(n.on,n.dt)+' doanh thu','']])+
+ (r.moc.length>1?`<h2>Diễn biến trong ngày</h2><p class="sub">Mỗi dòng là một lần đưa file lên Drive.</p>`+bang(['Lúc','Doanh thu','Tăng thêm','Bill'],r.moc.map((m,i)=>`<tr><td>${gio(m.luc)}</td><td>${nf(m.dt)}</td><td>${i?'+'+nf(m.dt-r.moc[i-1].dt):'–'}</td><td>${nf(m.b)}</td></tr>`).reverse()):'')+
+ (r.kv.length?`<h2>Các siêu thị trong khu vực</h2>`+bang(['Siêu thị','DT (triệu)','So hôm trước','Bill','~GTB'],r.kv.map(x=>`<tr class="${x.s===D.st?'s':''}"><td>${esc(x.ten)}</td><td>${tr(x.dt)}</td><td>${tl(x.dt,x.qua)}</td><td>${nf(x.b)}</td><td class="h">${x.b?nf(x.dt/x.b):'–'}</td></tr>`)):'');
+}
+function ng(){
+ const r=D.ng;if(!r)return trong('Chưa có doanh thu ngành hàng','Bỏ file Doanh thu theo ngành hàng vào thư mục Drive.');
+ const S=(l,n)=>({g:n,nay:sum(l,x=>x.nay),nay_so:sum(l,x=>x.nay_so),truoc_so:sum(l,x=>x.truoc_so),truoc:sum(l,x=>x.truoc),du_kien:sum(l,x=>x.du_kien)});
+ const T=S(r.ds,'Tổng'),c=x=>cls(x.nay_so-x.truoc_so);
+ const d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(x.g)}</td><td>${tr(x.truoc_so)}</td><td>${tr(x.nay_so)}</td><td class="${c(x)}">${dau(x.nay_so-x.truoc_so,tr)}</td><td class="${c(x)}">${tl(x.nay_so,x.truoc_so)}</td><td class="h">${pc(x.nay_so,T.nay_so)}</td><td class="h">${tr(x.du_kien)}</td><td class="h">${r.du_truoc?tr(x.truoc):'–'}</td></tr>`;
+ const rows=['FMCG','FRESH'].flatMap(q=>{const l=r.ds.filter(x=>x.k===q&&(x.nay||x.truoc)).sort((a,b)=>b.nay_so-a.nay_so);return[d(S(l,q),1),...l.map(x=>d(x))]});
+ const xep=r.ds.filter(x=>x.truoc_so).sort((a,b)=>(a.nay_so-a.truoc_so)-(b.nay_so-b.truoc_so)),x0=xep[0],x1=xep.at(-1);
+ return (r.thieu.length?`<p class="warn">Tháng ${r.thang} còn thiếu file các ngày: ${r.thieu.join(', ')}.</p>`:'')+
+ `<div class="hero"><div><p class="sub" style="margin:0">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}</p><div class="big ${c(T)}">${tl(T.nay_so,T.truoc_so)}</div></div><p style="margin:0;font-size:17px">${x0&&x0.nay_so<x0.truoc_so?`Giảm nhiều nhất: <b>${esc(x0.g)}</b>, ${tr(x0.truoc_so-x0.nay_so)} triệu. `:''}${x1&&x1.nay_so>x1.truoc_so?`Tăng nhiều nhất: <b>${esc(x1.g)}</b>, ${tr(x1.nay_so-x1.truoc_so)} triệu.`:''}</p></div>`+
+ kv([[`Tháng ${r.thang}, đến ${dm(r.den)}`,tr(T.nay)+' triệu',r.so_ngay+' ngày có số'],[`Tháng ${r.truoc}, cùng ngày`,tr(T.truoc_so)+' triệu'],[`Dự kiến cả tháng ${r.thang}`,tr(T.du_kien)+' triệu',r.du_truoc?tl(T.du_kien,T.truoc)+' so cả tháng '+r.truoc:'',cls(T.du_kien-T.truoc)]])+
+ `<h2>Từng ngành hàng</h2><p class="sub">Đơn vị triệu đồng, chưa VAT. So các ngày có số ở cả hai tháng${r.do_dang?', chưa tính hôm nay vì còn đang bán':''}. Dự kiến = trung bình mỗi ngày × ${r.ca_thang} ngày.</p>`+
+ bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)]);
+}
+function fresh(){
+ const f=D.fresh;if(!f)return '';
+ const T={g:'Tổng Fresh',dt:sum(f.ds,x=>x.dt),gv:sum(f.ds,x=>x.gv),ln:sum(f.ds,x=>x.ln)};
+ return `<h2>Doanh thu / giá vốn Fresh lũy kế tháng ${f.thang}</h2><p class="sub">Triệu đồng, theo file Kết quả bán Fresh.</p>`+bang(['Ngành','Doanh thu','Giá vốn','Lãi','DT/GV'],[...f.ds,T].map((x,i)=>`<tr class="${i===f.ds.length?'s':''}"><td>${esc(x.g)}</td><td>${tr(x.dt)}</td><td>${tr(x.gv)}</td><td class="${cls(x.ln)}">${tr(x.ln)}</td><td>${pc(x.dt,x.gv)}</td></tr>`));
+}
+function sku(){
+ const r=D.sku;if(!r)return trong('Chưa có số từng SKU','Bỏ file <b>Doanh thu chi tiết</b> (có cột Mã sản phẩm, Nhóm hàng, Thành tiền phải thu khách hàng) vào thư mục Drive. Muốn thấy SKU bán thêm theo giờ, đưa file mới trong ngày. Phần giá vốn cần file có cột <b>Tổng giá vốn</b> theo SKU, hoặc file <b>Kết quả bán Fresh</b> cho giá vốn theo ngành.')+fresh();
+ const c=r.ds.filter(x=>x.gv!=null),v=sum(r.ds,x=>x.v),cv=sum(c,x=>x.v),cg=sum(c,x=>x.gv);
+ setTimeout(locSku);
+ return `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu SKU ngày ${dm(r.ngay)}, cập nhật ${gio(r.luc)}</p><div class="big">${tr(v)} triệu</div></div><p style="margin:0">${r.luc_truoc?`Cột "Mới bán" là phần tăng thêm từ lần trước, lúc ${gio(r.luc_truoc)}.`:'Đưa thêm file trong ngày để thấy SKU nào vừa bán thêm.'}</p></div>`+
+ kv([['SKU có bán',nf(r.ds.filter(x=>x.v>0).length)],['Giá vốn',c.length?tr(cg)+' triệu':'Chưa có',c.length?nf(c.length)+' SKU có giá vốn':'file SKU chưa có cột Tổng giá vốn'],['DT / giá vốn',c.length?pc(cv,cg):'–'],['Lãi gộp',c.length?tr(cv-cg)+' triệu':'–',c.length?pc(cv-cg,cv)+' doanh thu':'',cls(cv-cg)]])+fresh()+
+ `<h2>SKU theo nhóm hàng</h2><p class="sub">Nghìn đồng. Bấm vào nhóm để xem từng SKU. Lũy kế gồm ${r.so_ngay} ngày có file trong tháng.</p>
+ <div class="flt"><input id="q" type="search" placeholder="Tìm tên hoặc mã SKU" aria-label="Tìm SKU"><select id="g" aria-label="Ngành hàng"><option value="">Tất cả ngành</option>${[...new Set(r.ds.map(x=>x.g))].sort().map(g=>`<option>${esc(g)}</option>`).join('')}</select><select id="s" aria-label="Sắp xếp"><option value="v">Doanh thu trong ngày</option><option value="moi">Mới bán</option><option value="lk">Lũy kế tháng</option><option value="lai">Lãi gộp</option></select></div><div id="nh"></div>`;
+}
+function locSku(){
+ const q=$('q');if(!q)return;const r=D.sku,ve=()=>{
+  const t=flat(q.value.trim()),g=$('g').value,s=$('s').value,key=x=>s==='lai'?(x.gv==null?-1e12:x.v-x.gv):x[s]||0,N=new Map;
+  for(const x of r.ds)if((!g||x.g===g)&&(!t||flat(x.n+' '+x.c).includes(t))){const id=x.g+'|'+x.nh;N.has(id)||N.set(id,[]);N.get(id).push(x)}
+  const l=[...N.values()].map(a=>({a:a.sort((x,y)=>key(y)-key(x)),k:sum(a,x=>key(x)>-1e11?key(x):0)})).sort((x,y)=>y.k-x.k),mx=Math.max(1,...l.map(o=>sum(o.a,x=>x.v)));
+  $('nh').innerHTML=l.map((o,i)=>{const v=sum(o.a,x=>x.v),c=o.a.filter(x=>x.gv!=null),m=sum(o.a,x=>x.moi);return `<details data-i="${i}"><summary><b>${esc(o.a[0].nh)}</b><span>${k(v)}</span><small>${esc(o.a[0].g)} · ${o.a.length} SKU${r.luc_truoc?' · mới bán '+k(m):''} · lũy kế ${k(sum(o.a,x=>x.lk))}${c.length?' · DT/GV '+pc(sum(c,x=>x.v),sum(c,x=>x.gv)):''}</small><div class="trk"><i style="width:${Math.max(0,v/mx*100)}%"></i></div></summary><div></div></details>`}).join('')||'<p>Không có SKU nào khớp.</p>';
+  for(const e of $('nh').querySelectorAll('details')){const mo=()=>{if(!e.open||e.lastChild.innerHTML)return;e.lastChild.innerHTML=bang(['SKU','DT ngày','~SL','Mới bán','Giá vốn','DT/GV','~Lũy kế'],l[e.dataset.i].a.map(x=>`<tr><td>${esc(x.n)}<span class="code">${esc(x.c)}</span></td><td>${k(x.v)}</td><td class="h">${x.q.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td>${x.moi==null?'–':k(x.moi)}</td><td>${k(x.gv)}</td><td class="${x.gv==null?'':cls(x.v-x.gv)}">${x.gv==null?'–':pc(x.v,x.gv,0)}</td><td class="h">${k(x.lk)}</td></tr>`))};e.ontoggle=mo;if(t&&l.length<6){e.open=true;mo()}}
+ };for(const i of['q','g','s'])$(i).oninput=ve;ve();
+}
+const cn=d=>d===D.nay?'':`<p class="warn">Số hôm nay (${dm(D.nay)}) được đưa lên ở lượt cuối ngày, 20h và 22h. Đang hiện số đến <b>${dm(d)}</b>.</p>`;
+const NOTE='MMKK: số dương là thiếu, số âm là dư.';
+function hm(){
+ const r=D.hm;if(!r)return trong('Chưa có hủy hàng và MMKK','Cuối ngày bỏ file Hủy hàng và file Kiểm kê chi tiết vào thư mục Drive.');
+ const T={g:'Tổng',dt:r.dt,h:sum(r.ds,x=>x.h),m:sum(r.ds,x=>x.m),h_nay:sum(r.ds,x=>x.h_nay),m_nay:sum(r.ds,x=>x.m_nay)},du=r.den_r===r.den;
+ const d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(x.g)}</td><td>${k(x.h)}</td><td class="${mc(x.m)}">${k(x.m)}</td><td class="${mc(x.h+x.m)}">${k(x.h+x.m)}</td><td>${pc(x.h+x.m,x.dt,2)}</td><td class="h">${k(x.h_nay)}</td><td class="h">${k(x.m_nay)}</td></tr>`;
+ const ds=(t,l,a)=>`<div><h2>${t}</h2>${l.length?l.slice(0,15).map(x=>`<details open style="pointer-events:none"><summary style="cursor:default"><strong style="font-weight:500">${esc(x.n)}</strong><span class="${a?mc(x.v):''}">${nf(x.v)}</span><small style="padding:0">${esc(x.g)} · ${x.lan} lần${x.nay?' · ngày '+dm(r.den)+': '+nf(x.nay):''}</small></summary></details>`).join(''):'<p class="sub">Không có.</p>'}</div>`;
+ return cn(r.den)+`<div class="hero"><div><p class="sub" style="margin:0">Hủy hàng lũy kế tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big">${tr(T.h)} triệu</div></div><p style="margin:0">${NOTE} Tỉ lệ = (hủy + MMKK) / doanh thu của ngành trong cùng kỳ.${du?'':` Doanh thu ngành mới có đến ${dm(r.den_r)} nên tỉ lệ còn cao hơn thực tế.`}</p></div>`+
+ kv([['Hủy / doanh thu',pc(T.h,T.dt,2)],['MMKK lũy kế',nf(T.m)+' đ',T.m<0?'dư nhiều hơn thiếu':'thiếu nhiều hơn dư',mc(T.m)],['Hủy ngày '+dm(r.den),nf(T.h_nay)+' đ',pc(T.h_nay,r.dt_nay,2)+' doanh thu ngày'],['MMKK ngày '+dm(r.den),nf(T.m_nay)+' đ']])+
+ `<h2>Từng ngành hàng</h2><p class="sub">Nghìn đồng, lũy kế tháng. File hủy đến ${dm(r.den_h)}, kiểm kê đến ${dm(r.den_k)}.${r.doan?` ${r.doan} mã hủy không có ngành trong file, trang đoán theo tên sản phẩm.`:''}</p>`+bang(['Ngành hàng','Hủy','MMKK','Hủy + MMKK','Tỉ lệ','~Hủy '+dm(r.den),'~MMKK '+dm(r.den)],[...r.ds.map(x=>d(x)),d(T,1)])+
+ `<div class="two">${ds('Hủy nhiều nhất',r.huy)}${ds('MMKK thiếu nhiều nhất',r.mmkk.filter(x=>x.v>0),1)}</div>`;
+}
+function fm(){
+ const r=D.fm;if(!r)return trong('Chưa có MMKK hàng FMCG',`Các file kiểm kê đã có chỉ gồm ngành Fresh. Cuối ngày, xuất file <b>Kiểm kê chi tiết</b> có cả ngành FMCG rồi bỏ vào thư mục Drive. Trang sẽ tự chia nhóm dễ mất và ít mất.`);
+ const mx=Math.max(1,...r.ds.map(x=>Math.abs(x.v))),V=sum(r.ds,x=>x.v),N=sum(r.ds,x=>x.nay),de=r.ds.filter(x=>x.de),it=r.ds.filter(x=>!x.de);
+ const nh=l=>l.map(x=>`<details><summary><b>${esc(x.nh)}</b><span class="${mc(x.v)}">${nf(x.v)}</span><small>${esc(x.g)} · ngày ${dm(r.den)}: ${nf(x.nay)}</small><div class="trk ${x.v>0?'r':''}"><i style="width:${Math.abs(x.v)/mx*100}%"></i></div></summary>${bang(['SKU','SL lệch','Lũy kế','Ngày '+dm(r.den)],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.c)}</span></td><td>${y.q.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td class="${mc(y.v)}">${nf(y.v)}</td><td>${nf(y.nay)}</td></tr>`))}</details>`).join('')||'<p class="sub">Không có nhóm nào.</p>';
+ return cn(r.den)+`<div class="hero"><div><p class="sub" style="margin:0">MMKK FMCG lũy kế tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big ${mc(V)}">${nf(V)} đ</div></div><p style="margin:0">${NOTE} Nhóm dễ mất là số nhóm ít nhất gom đủ 80% tổng tiền thiếu; các nhóm còn lại là ít mất.</p></div>`+
+ kv([['Ngày '+dm(r.den),nf(N)+' đ','',mc(N)],['Tỉ lệ / doanh thu FMCG',pc(V,r.dt,2)],['Thiếu',nf(sum(r.ds,x=>x.thieu))+' đ'],['Dư',nf(-sum(r.ds,x=>x.du))+' đ'],['Nhóm dễ mất',de.length+' / '+r.ds.length]])+
+ `<div class="two"><div><h2>Nhóm dễ mất</h2>${nh(de)}</div><div><h2>Nhóm ít mất</h2>${nh(it)}</div></div>`;
+}
+function mo(){
+ const h=location.hash.slice(1),t=TAB.find(x=>x[0]===h)||TAB[0];
+ for(const b of $('nav').children){const c=b.dataset.t===t[0];b.setAttribute('aria-selected',c);if(c)$('nav').scrollLeft=b.offsetLeft-$('nav').offsetLeft-60}
+ $('main').innerHTML=t[2]();
+ const c=$('cols');if(c){const f=e=>{const x=D.rt.ngay_ds[e.target.dataset?.i];if(x)$('tip').textContent=`${dm(x.d)}: ${tien(x.dt)}${x.b?', '+nf(x.b)+' bill':''}`};c.onpointerover=c.onclick=f;c.addEventListener('focusin',f)}
+}
+$('nav').innerHTML=TAB.map(t=>`<button role="tab" type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&D){location.hash=b.dataset.t;mo()}};
+addEventListener('hashchange',()=>D&&mo());
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;
+ $('ft').innerHTML=(j.loi.length?`<p><b>Cần xem lại:</b> ${j.loi.map(esc).join('; ')}</p>`:'')+`<details><summary>Các file đã dùng (${j.nguon.length})</summary>${j.nguon.map(n=>`<div>${esc(n.loai)}: ${esc(n.ten)}${n.luc?' · đưa lên '+gio(n.luc):''}</div>`).join('')}</details>`;mo()}).catch(()=>{$('luc').textContent='Không tải được số liệu. Hãy tải lại trang.'});
+}
+</script></body></html>

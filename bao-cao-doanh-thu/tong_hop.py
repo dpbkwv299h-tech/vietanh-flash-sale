@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Gom mọi file Excel xuất từ POS trong một thư mục thành data.json cho trang báo cáo 5 tab.
+
+Dùng: python3 tong_hop.py THU_MUC [--manifest manifest.json] [--st 31325] [--ra data.json] [--bay-gio 2026-12-28T20:00]
+manifest.json: {"tên file trong thư mục": {"luc": "giờ đưa lên Drive, ISO 8601", "ten": "tên gốc"}}; thiếu thì lấy giờ sửa của file.
+Loại file được nhận theo tiêu đề cột, không theo tên file.
+"""
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from openpyxl import load_workbook
+
+from tinh_doanh_thu import LoiDuLieu, chuan, doc_ngay, doc_so
+
+VN = ZoneInfo("Asia/Ho_Chi_Minh")
+GIO_DONG_CUA = 22  # trước giờ này doanh thu hôm nay còn dở, không đem so cả ngày
+GIO_CUOI_NGAY = 20  # hủy và MMKK của hôm nay chỉ đưa lên từ lượt này
+FMCG = ["Thực phẩm - Gia vị các loại", "Thực phẩm đông lạnh - Hàng mát các loại", "Kem các loại",
+        "Chăm sóc nhà cửa", "Thức uống giải khát các loại", "Chăm sóc cá nhân",
+        "Bánh kẹo - Trà - Cà phê - Bột Dinh Dưỡng các loại", "Bia Các Loại",
+        "Sản Phẩm Từ Sữa - Bảo Quản Mát", "Sữa - Thức uống bổ dưỡng các loại", "Khác"]
+FRESH = ["Thịt", "Trái cây", "Rau Củ Quả CL", "Cá (Hải sản)", "Trứng"]
+KHONG_RO = "Chưa xác định"
+# Tên ngành gốc trong file kiểm kê / chi tiết -> ngành BHX
+NGANH_GOC = {"banh keo": FMCG[6], "dung cu nha bep": FMCG[3], "dung cu gia dinh": FMCG[3], "hoa pham": FMCG[3],
+             "lam dep": FMCG[5], "my pham": FMCG[5], "trang thiet bi y te": FMCG[5]}
+# File hủy không có cột ngành: mã chưa từng gặp thì đoán theo từ trong tên
+DOAN = [("Cá (Hải sản)", "CÁ MỰC TUỘC TÔM CUA GHẸ SURIMI ỐC NGHÊU SÒ HÀU LƯƠN ẾCH BASA"),
+        ("Thịt", "HEO BÒ GÀ VỊT THỊT SƯỜN XƯƠNG GIÒ RỌI ĐÙI CỪU MỀ LÒNG CÁNH"),
+        ("Trái cây", "TÁO CAM XOÀI DƯA CHUỐI BƯỞI NHO LÊ ỔI LONG MÃNG SẦU NHÃN VẢI MẬN QUÝT KIWI LỰU MÍT CÓC BƠ DỪA THƠM"),
+        ("Rau Củ Quả CL", "RAU CẢI CỦ NẤM HÀNH TỎI ỚT CÀ BẮP BÍ KHOAI ĐẬU MƯỚP NGÒ HẸ GỪNG SẢ XÀ MUỐNG DỀN"),
+        ("Trứng", "TRỨNG")]
+LOAI = {"S": "Doanh thu theo siêu thị", "R": "Doanh thu theo ngành hàng", "C": "Doanh thu chi tiết SKU",
+        "M": "Doanh thu theo model", "H": "Hủy hàng", "K": "Kiểm kê chi tiết", "F": "Kết quả bán Fresh (giá vốn)"}
+
+
+def bo_ma(s):
+    return re.sub(r"^\s*\d+\s*-\s*", "", str(s or "")).strip()
+
+
+def nganh(ten):
+    ten = bo_ma(ten)
+    n = chuan(ten)
+    if not n:
+        return KHONG_RO
+    for g in FMCG + FRESH:
+        if chuan(g) == n:
+            return g
+    if "trai cay" in n:
+        return "Trái cây"
+    if n.startswith("rau") or "cu qua" in n or n.startswith("nam "):
+        return "Rau Củ Quả CL"
+    if n.startswith("thit"):
+        return "Thịt"
+    if "hai san" in n:
+        return "Cá (Hải sản)"
+    if n.startswith("trung"):
+        return "Trứng"
+    for k, g in NGANH_GOC.items():
+        if n.startswith(k):
+            return g
+    return next((g for g in FMCG[:-1] if chuan(g).startswith(n) or n.startswith(chuan(g))), ten)
+
+
+def doan(ten):
+    tu = set(re.split(r"\W+", str(ten).upper()))
+    return next((g for g, ds in DOAN if tu & set(ds.split())), KHONG_RO)
+
+
+def ma_st(v):
+    m = re.match(r"\s*(\d+)", str(v if v is not None else ""))
+    return m.group(1) if m else ""
+
+
+def loai_file(dau):
+    co = set(dau)
+    if "sl huy" in co:
+        return "H"
+    if "sl kiem dem" in co or "so tien chenh lech" in co:
+        return "K"
+    if "dt fresh" in co or ("ln luy ke" in co and "thang" in co):
+        return "F"
+    if any(c.startswith("thanh tien phai thu khach hang") for c in co) and "ma san pham" in co:
+        return "C"
+    if "nganh hang bhx" in co and "doanh thu" in co:
+        return "R"
+    if "ma model" in co and "tong doanh thu" in co:
+        return "M"
+    if "doanh thu offline" in co:
+        return "S"
+    return None
+
+
+def doc_excel(duong, luc):
+    """Trả về [(loại, bản ghi, lưu ý)] cho từng sheet nhận ra được."""
+    ra = []
+    for ws in load_workbook(duong, data_only=True).worksheets:
+        dong = list(ws.iter_rows(values_only=True))
+        for i, r in enumerate(dong[:20]):
+            dau = [chuan(c) for c in r]
+            loai = loai_file(dau)
+            if loai:
+                break
+        else:
+            continue
+        ghi_chu = []
+
+        def cot(*ten, bat_buoc=False):
+            for t in ten:
+                if t in dau:
+                    return dau.index(t)
+            if bat_buoc:
+                raise LoiDuLieu(f"{LOAI[loai]}: thiếu cột '{ten[0]}'")
+            return None
+
+        lay = lambda r, j: r[j] if j is not None and j < len(r) else None
+        so = lambda r, j: doc_so(lay(r, j), duong.name)
+        chu = lambda r, j: str(lay(r, j) if lay(r, j) is not None else "").strip()
+        s_, st_ = cot("ma sieu thi"), cot("ten sieu thi", "sieu thi")
+        than = [r for r in dong[i + 1:] if any(c not in (None, "") for c in r)]
+        bg = []
+
+        def them(r, d, **k):
+            s = ma_st(lay(r, s_)) or ma_st(lay(r, st_))
+            ten = chu(r, st_) or chu(r, s_)
+            bg.append(dict(s=s, st=bo_ma(ten), d=d.isoformat(), **k))
+
+        if loai == "S":
+            d, a, b, c, e = cot("ngay", bat_buoc=True), cot("doanh thu offline"), cot("doanh thu online", bat_buoc=True), \
+                cot("tong so bill", bat_buoc=True), cot("tong so bill online")
+            for r in than:
+                if doc_ngay(lay(r, d)) and (chu(r, s_) or chu(r, st_)):
+                    # b là tổng số bill; cột bill online tách riêng để hiện, không cộng (khớp trang cũ của cửa hàng)
+                    them(r, doc_ngay(r[d]), dt=so(r, a) + so(r, b), on=so(r, b), b=so(r, c), bo=so(r, e))
+        elif loai == "R":
+            d, g, v = cot("ngay xuat", "ngay", bat_buoc=True), cot("nganh hang bhx"), cot("doanh thu")
+            nh = cot("nhom hang")
+            for r in than:
+                if doc_ngay(lay(r, d)) and chu(r, g):
+                    them(r, doc_ngay(r[d]), g=nganh(r[g]), nh=bo_ma(chu(r, nh)), v=so(r, v))
+        elif loai in "CM":
+            if loai == "C":
+                v = next(j for j, c in enumerate(dau) if c.startswith("thanh tien phai thu khach hang"))
+                m, n, q = cot("ma san pham"), cot("ten san pham", bat_buoc=True), cot("so luong", "sl", "so luong ban")
+            else:
+                v, m, n, q = cot("tong doanh thu"), cot("ma model"), cot("model", bat_buoc=True), cot("tong so luong")
+            d, g, nh = cot("ngay xuat", "ngay"), cot("nganh hang bhx", "nganh hang"), cot("nhom hang", "ten nhom hang", "ma nhom hang")
+            gv = cot("tong gia von", "thanh tien gia von", "tong tien gia von")
+            if gv is None and any("gia von" in c for c in dau):
+                ghi_chu.append("có cột giá vốn nhưng chưa rõ là đơn giá hay tổng tiền, nên chưa dùng")
+            if d is None:
+                ghi_chu.append(f"không có cột ngày, tính là ngày {luc:%d/%m}")
+            for r in than:
+                ng = doc_ngay(lay(r, d)) if d is not None else luc.date()
+                if ng and chu(r, m):
+                    them(r, ng, c=chu(r, m), n=chu(r, n), g=nganh(chu(r, g)), nh=bo_ma(chu(r, nh)),
+                         v=so(r, v), q=so(r, q), gv=so(r, gv) if gv is not None else None)
+        elif loai == "H":
+            d, m, n = cot("ngay huy", bat_buoc=True), cot("ma san pham", bat_buoc=True), cot("ten san pham")
+            q, v, u, g = cot("sl huy"), cot("thanh tien", bat_buoc=True), cot("dvt"), cot("nganh hang bhx", "nganh hang")
+            for r in than:
+                if doc_ngay(lay(r, d)) and chu(r, m):
+                    them(r, doc_ngay(r[d]), c=chu(r, m), n=chu(r, n), u=chu(r, u), q=so(r, q), v=so(r, v), ng=chu(r, g))
+        elif loai == "K":
+            ds = [cot("ngay ap dung"), cot("ngay cap nhat"), cot("thoi gian cap nhat")]
+            g, nh, m, n = cot("nganh hang", bat_buoc=True), cot("nhom hang"), cot("ma san pham"), cot("ten san pham")
+            q, v, tt = cot("sl chenh lech"), cot("so tien chenh lech", bat_buoc=True), cot("trang thai")
+            for r in than:
+                if re.search("huy|tu choi", chuan(chu(r, tt))):
+                    continue
+                ng = next((x for x in (doc_ngay(lay(r, j)) for j in ds if j is not None) if x), None)
+                if ng:
+                    them(r, ng, g=chu(r, g), nh=bo_ma(chu(r, nh)), c=chu(r, m), n=chu(r, n), q=so(r, q), v=so(r, v))
+        elif loai == "F":
+            t, n = cot("thang", bat_buoc=True), cot("ten nganh hang", "nganh hang", bat_buoc=True)
+            a = cot("dt fresh", bat_buoc=True)
+            b = next((j for j, c in enumerate(dau) if "gia von" in c and "luy ke" in c), None)
+            c = cot("ln luy ke", bat_buoc=True)
+            if b is None:
+                raise LoiDuLieu("Kết quả bán Fresh: thiếu cột giá vốn lũy kế")
+            for r in than:
+                x = re.sub(r"\D", "", chu(r, t))
+                if len(x) == 6:
+                    them(r, date(int(x[:4]), int(x[4:]), 1), g=chu(r, n), dt=so(r, a), gv=so(r, b), ln=so(r, c))
+        ra.append((loai, bg, ghi_chu))
+    return ra
+
+
+def nap(thu_muc, manifest):
+    """Đọc cả thư mục theo thứ tự thời gian đưa lên; file sau thay số của file trước."""
+    kho = {k: [] for k in LOAI}
+    ten, nguon, loi, luot = {}, [], [], {"S": [], "C": [], "M": []}
+    ds = []
+    for f in Path(thu_muc).iterdir():
+        if f.suffix.lower() in (".xlsx", ".xlsm", ".json") and not f.name.startswith("~"):
+            g = manifest.get(f.name)
+            goc = g.get("ten", f.name) if isinstance(g, dict) else f.name
+            g = g["luc"] if isinstance(g, dict) else g
+            luc = datetime.fromisoformat(g.replace("Z", "+00:00")) if g else datetime.fromtimestamp(f.stat().st_mtime, VN)
+            luc = luc.astimezone(VN) if luc.tzinfo else luc.replace(tzinfo=VN)
+            # lịch sử luôn nạp trước để file mới thay được
+            ds.append((f.suffix.lower() != ".json", luc, f, goc))
+    for _, luc, f, goc in sorted(ds, key=lambda x: x[:2]):
+        try:
+            if f.suffix.lower() == ".json":
+                j = json.loads(f.read_text("utf-8"))
+                ten.update(j.get("ten", {}))
+                for k in "SRHK":
+                    for r in j.get(k, []):
+                        kho[k].append({**r, "g": nganh(r["g"])} if k == "R" else r)
+                nguon.append(dict(ten=goc, loai="Lịch sử", luc=None))
+                continue
+            sheets = doc_excel(f, luc)
+            if not sheets:
+                loi.append(f"{goc}: không nhận ra loại file")
+            for loai, bg, ghi in sheets:
+                loi += [f"{goc}: {x}" for x in ghi]
+                if not bg:
+                    loi.append(f"{goc}: không có dòng dữ liệu")
+                    continue
+                for r in bg:
+                    if r["s"] and r["st"]:
+                        ten[r["s"]] = r["st"]
+                ky = defaultdict(set)
+                for r in bg:
+                    ky[r["s"]].add(r["d"])
+                # kiểm kê có thể xuất riêng từng ngành: chỉ thay các ngành có trong file
+                gs = {nganh(r["g"]) for r in bg} if loai == "K" else None
+                if loai in "HK":  # ngày không có dòng nào vẫn thuộc kỳ của file
+                    cu = lambda r: r["s"] in ky and min(ky[r["s"]]) <= r["d"] <= max(ky[r["s"]]) \
+                        and (gs is None or nganh(r["g"]) in gs)
+                else:
+                    cu = lambda r: r["d"] in ky.get(r["s"], ())
+                kho[loai] = [r for r in kho[loai] if not cu(r)] + bg
+                if loai in luot:
+                    luot[loai].append((luc, bg))
+                nguon.append(dict(ten=goc, loai=LOAI[loai], luc=luc.isoformat(timespec="minutes"),
+                                  tu=min(r["d"] for r in bg), den=max(r["d"] for r in bg)))
+        except Exception as e:  # một file hỏng không được làm mất cả báo cáo
+            loi.append(f"{goc}: {e}")
+    return kho, luot, ten, nguon, loi
+
+
+def thang_truoc(d):
+    return (d.replace(day=1) - timedelta(1)).replace(day=1)
+
+
+def tong_hop(kho, luot, ten, st, bay_gio):
+    nay, ds_ngay = bay_gio.date().isoformat(), lambda k: sorted({r["d"] for r in kho[k] if r["s"] == st})
+    cua = {k: [r for r in v if r["s"] == st] for k, v in kho.items()}
+    ra = dict(st=st, ten=re.sub(r"^BHX_\w+?_\w+?\s*-\s*", "", ten.get(st, "")), luc=bay_gio.isoformat(timespec="minutes"), nay=nay)
+
+    # Tab 1
+    S = {r["d"]: r for r in cua["S"]}
+    for d in ds_ngay("R"):  # có file ngành mà chưa có file siêu thị
+        if d not in S:
+            S[d] = dict(d=d, dt=sum(r["v"] for r in cua["R"] if r["d"] == d), b=None)
+    if S:
+        d0 = max(S)
+        lui = lambda n: (date.fromisoformat(d0) - timedelta(n)).isoformat()
+        gon = lambda r: r and dict(d=r["d"], dt=r["dt"], b=r["b"], on=r.get("on"))
+        moc = [dict(luc=l.isoformat(timespec="minutes"), dt=r["dt"], b=r["b"]) for l, bg in luot["S"] for r in bg
+               if r["s"] == st and r["d"] == d0]
+        kv = []
+        ds_st = {r["s"] or r["st"]: r for r in kho["S"] if r["d"] == d0}
+        qua = {r["s"] or r["st"]: r for r in kho["S"] if r["d"] == lui(1)}
+        if len(ds_st) > 1:
+            kv = [dict(s=k, ten=re.sub(r"^BHX_\w+?_\w+?\s*-\s*", "", r.get("st", "")), dt=r["dt"], b=r["b"],
+                       qua=qua[k]["dt"] if k in qua else None) for k, r in ds_st.items()]
+            kv.sort(key=lambda x: -x["dt"])
+        ra["rt"] = dict(ngay=d0, nay=gon(S[d0]), qua=gon(S.get(lui(1))), tuan=gon(S.get(lui(7))), moc=moc, kv=kv,
+                        ngay_ds=[gon(S[d]) for d in sorted(S)[-35:]])
+
+    # Tab 2
+    R = cua["R"]
+    if R:
+        cuoi = date.fromisoformat(max(r["d"] for r in R))
+        t1, t0 = cuoi.replace(day=1), thang_truoc(cuoi)
+        th = lambda t: [r for r in R if r["d"][:7] == t.isoformat()[:7]]
+        a, b = th(t1), th(t0)
+        ngay_a = {r["d"][8:] for r in a}
+        ngay_b = {r["d"][8:] for r in b}
+        do_dang = cuoi.isoformat() == nay and bay_gio.hour < GIO_DONG_CUA
+        du = ngay_a - ({nay[8:]} if do_dang else set())  # các ngày đã bán trọn
+        chung = du & ngay_b
+        so_ngay = ((t1 + timedelta(32)).replace(day=1) - t1).days
+        cong = lambda ds, g, loc=None: sum(r["v"] for r in ds if r["g"] == g and (loc is None or r["d"][8:] in loc))
+        them = sorted({r["g"] for r in a + b} - set(FMCG + FRESH))
+        ra["ng"] = dict(thang=t1.month, truoc=t0.month, den=cuoi.isoformat(), so_ngay=len(ngay_a), ca_thang=so_ngay,
+                        so_ngay_so=len(chung), thieu=[d for d in range(1, cuoi.day + 1) if f"{d:02}" not in ngay_a],
+                        do_dang=do_dang, du_truoc=len(ngay_b) == (t1 - t0).days,
+                        ds=[dict(g=g, k="FRESH" if g in FRESH else "FMCG", nay=cong(a, g), nay_so=cong(a, g, chung),
+                                 truoc_so=cong(b, g, chung), truoc=cong(b, g), du_kien=cong(a, g, du) / len(du) * so_ngay if du else None)
+                            for g in FMCG + them + FRESH])
+
+    # Tab 3: file chi tiết SKU, thiếu thì dùng file theo model
+    lp = "C" if cua["C"] else "M"
+    C = cua[lp]
+    nhom_nganh = {chuan(r["nh"]): r["g"] for r in R if r.get("nh")}
+    ng_sku = {r["c"]: nganh(r["g"]) for r in cua["K"] if r.get("c")}
+    for r in C:
+        r["g"] = nhom_nganh.get(chuan(r["nh"])) or (r["g"] if r["g"] != KHONG_RO else ng_sku.get(r["c"], KHONG_RO))
+        ng_sku.setdefault(r["c"], r["g"])
+    if C:
+        d0 = max(r["d"] for r in C)
+        ban = [x for l, bg in luot[lp] if (x := (l, [r for r in bg if r["s"] == st and r["d"] == d0]))[1]]
+        truoc = defaultdict(float)
+        for r in ban[-2][1] if len(ban) > 1 else []:
+            truoc[r["c"]] += r["v"]
+        sku = {}
+        for r in C:
+            if r["d"][:7] != d0[:7]:
+                continue
+            x = sku.setdefault(r["c"], dict(c=r["c"], n=r["n"], nh=r["nh"] or KHONG_RO, g=r["g"], v=0, q=0, gv=None, lk=0, lkgv=None))
+            x["lk"] += r["v"]
+            if r["gv"] is not None:
+                x["lkgv"] = (x["lkgv"] or 0) + r["gv"]
+            if r["d"] == d0:
+                x["v"] += r["v"]
+                x["q"] += r["q"]
+                if r["gv"] is not None:
+                    x["gv"] = (x["gv"] or 0) + r["gv"]
+        for x in sku.values():
+            x["moi"] = x["v"] - truoc[x["c"]] if len(ban) > 1 else None
+        ra["sku"] = dict(ngay=d0, luc=ban[-1][0].isoformat(timespec="minutes"), nguon=LOAI[lp],
+                         luc_truoc=ban[-2][0].isoformat(timespec="minutes") if len(ban) > 1 else None,
+                         so_ngay=len({r["d"] for r in C if r["d"][:7] == d0[:7]}), ds=sorted(sku.values(), key=lambda x: -x["v"]))
+    if cua["F"]:
+        t = max(r["d"] for r in cua["F"])
+        ra["fresh"] = dict(thang=int(t[5:7]), ds=[dict(g=r["g"], dt=r["dt"], gv=r["gv"], ln=r["ln"]) for r in cua["F"] if r["d"] == t])
+
+    # Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
+    han = nay if bay_gio.hour >= GIO_CUOI_NGAY else (bay_gio.date() - timedelta(1)).isoformat()
+    H, K = ([r for r in cua[k] if r["d"] <= han] for k in "HK")
+    ra["cuoi_ngay"] = bay_gio.hour >= GIO_CUOI_NGAY
+    if H or K:
+        den = max(r["d"] for r in H + K)
+        trong = lambda ds: [r for r in ds if r["d"][:7] == den[:7]]
+        H, K = [dict(r) for r in trong(H)], [dict(r) for r in trong(K)]
+        so_doan = set()
+        for r in K:
+            r["g"] = nganh(r["g"])
+        for r in H:
+            r["g"] = nganh(r["ng"]) if r.get("ng") else ng_sku.get(r["c"])
+            if not r["g"] or r["g"] == KHONG_RO:
+                r["g"] = doan(r["n"])
+                so_doan.add(r["c"])
+        dt_lk = defaultdict(float)
+        dt_nay = defaultdict(float)
+        for r in R:
+            if r["d"][:7] == den[:7] and r["d"] <= den:
+                dt_lk[r["g"]] += r["v"]
+                if r["d"] == den:
+                    dt_nay[r["g"]] += r["v"]
+        ngs = [g for g in FRESH + FMCG if g in {r["g"] for r in H + K}]
+        ngs += sorted({r["g"] for r in H + K} - set(ngs))
+        cg = lambda ds, g, d=None: sum(r["v"] for r in ds if r["g"] == g and (d is None or r["d"] == d))
+
+        def top(ds, nhieu=300):
+            m = {}
+            for r in ds:
+                x = m.setdefault(r["c"], dict(c=r["c"], n=r["n"], g=r["g"], v=0, nay=0, q=0, lan=0))
+                x["v"] += r["v"]
+                x["q"] += r["q"]
+                x["lan"] += 1
+                x["nay"] += r["v"] if r["d"] == den else 0
+            return sorted((x for x in m.values() if x["v"] or x["nay"]), key=lambda x: -abs(x["v"]))[:nhieu]
+        ra["hm"] = dict(den=den, den_h=max((r["d"] for r in H), default=None), den_k=max((r["d"] for r in K), default=None),
+                        den_r=max((r["d"] for r in R if r["d"] <= den), default=None), doan=len(so_doan),
+                        dt=sum(dt_lk.values()), dt_nay=sum(dt_nay.values()),
+                        ds=[dict(g=g, dt=dt_lk[g], h=cg(H, g), m=cg(K, g), h_nay=cg(H, g, den), m_nay=cg(K, g, den)) for g in ngs],
+                        huy=top(H), mmkk=top(K))
+        F = [r for r in K if r["g"] not in FRESH and r["g"] != KHONG_RO]
+        if F:
+            nh = {}
+            for r in F:
+                x = nh.setdefault((r["g"], r["nh"] or KHONG_RO), dict(g=r["g"], nh=r["nh"] or KHONG_RO, v=0, nay=0, thieu=0, du=0, sku={}))
+                x["v"] += r["v"]
+                x["nay"] += r["v"] if r["d"] == den else 0
+                x["thieu" if r["v"] > 0 else "du"] += r["v"]
+                y = x["sku"].setdefault(r["c"], dict(c=r["c"], n=r["n"], v=0, nay=0, q=0))
+                y["v"] += r["v"]
+                y["q"] += r["q"]
+                y["nay"] += r["v"] if r["d"] == den else 0
+            ds = sorted(nh.values(), key=lambda x: -x["v"])
+            mat = sum(x["v"] for x in ds if x["v"] > 0)
+            don = 0
+            for x in ds:  # dễ mất: ít nhóm nhất gom đủ 80% số tiền mất
+                x["de"] = x["v"] > 0 and don < 0.8 * mat
+                don += max(x["v"], 0)
+                x["sku"] = sorted((y for y in x["sku"].values() if y["v"] or y["nay"]), key=lambda y: -y["v"])
+            ra["fm"] = dict(den=den, dt=sum(v for g, v in dt_lk.items() if g not in FRESH), ds=ds)
+    return ra
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("thu_muc")
+    p.add_argument("--manifest")
+    p.add_argument("--st", default="31325")
+    p.add_argument("--ra", default="data.json")
+    p.add_argument("--bay-gio")
+    a = p.parse_args()
+    bg = datetime.fromisoformat(a.bay_gio).replace(tzinfo=VN) if a.bay_gio else datetime.now(VN)
+    mf = json.loads(Path(a.manifest).read_text("utf-8")) if a.manifest else {}
+    kho, luot, ten, nguon, loi = nap(a.thu_muc, mf)
+    if not any(kho.values()):
+        sys.exit("LỖI: chưa có dữ liệu nào đọc được. " + "; ".join(loi))
+    ra = tong_hop(kho, luot, ten, a.st, bg)
+    ra.update(nguon=nguon[::-1][:20], loi=loi)
+    Path(a.ra).write_text(json.dumps(ra, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    rt = ra.get("rt")
+    print(f"Đã ghi {a.ra}. Số mới nhất: " + (f"{rt['ngay']}, doanh thu {rt['nay']['dt']:,.0f} đ" if rt else "chưa có doanh thu"))
+    print("Tab có số:", ", ".join(n for n, k in (("1", "rt"), ("2", "ng"), ("3", "sku"), ("4", "hm"), ("5", "fm")) if k in ra))
+    for x in loi:
+        print("LƯU Ý:", x)
+
+
+if __name__ == "__main__":
+    main()
