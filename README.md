@@ -27,6 +27,7 @@ Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư m
 |---|---|
 | Doanh thu realtime | Doanh thu theo siêu thị |
 | Theo ngành hàng | Doanh thu theo ngành hàng (tháng này và tháng trước) |
+| Giải trình ngành âm (trong tab Theo ngành hàng) | Doanh thu theo ngành hàng của hai tháng; bảng sản phẩm âm cần Doanh thu chi tiết của cùng những ngày đó ở cả hai tháng |
 | Doanh thu / giá vốn SKU | Doanh thu chi tiết hoặc theo model; giá vốn lấy từ cột `Tổng giá vốn` hoặc file Kết quả bán Fresh |
 | Hủy hàng + MMKK | Hủy hàng, Kiểm kê chi tiết |
 | MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |
@@ -36,3 +37,5 @@ Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm dễ mất, ít
 ## Widget iPhone
 
 Trong `bao-cao-doanh-thu`, `python3 widget.py trang/data.json ket-qua/widget-data.json` rút số cho widget từ `trang/data.json`. File ra là số liệu kinh doanh, không đưa lên GitHub. Lịch 2 giờ/lần gửi file này vào widget dưới tên `data.json`.
+
+File `.parquet` từ POS: `tong_hop.py` đọc được khi có `pip install pyarrow`; trang tự làm mới chỉ đọc Excel, nên file này vào báo cáo ở lượt chạy theo lịch.

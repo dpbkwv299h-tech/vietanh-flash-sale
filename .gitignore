@@ -1,5 +1,6 @@
 # Số liệu kinh doanh: không đưa lên GitHub
 *.xlsx
+*.parquet
 bao-cao-doanh-thu/muc_tieu.json
 bao-cao-doanh-thu/ket-qua/
 __pycache__/

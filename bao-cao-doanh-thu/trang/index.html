@@ -50,7 +50,7 @@ summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
 .code{display:block;color:var(--mute);font-size:13px}
 .empty{background:var(--soft);border-radius:10px;padding:22px;margin-top:24px;max-width:760px}.empty h2{margin-top:0}
-footer{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
+footer{overflow-wrap:anywhere;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
 @media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 5px;font-size:13px}.h{display:none}}
 </style></head><body>
 <header><div class="w"><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p>
@@ -115,7 +115,21 @@ function ng(){
  `<div class="hero"><div><p class="sub" style="margin:0">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}</p><div class="big ${c(T)}">${tl(T.nay_so,T.truoc_so)}</div></div><p style="margin:0;font-size:17px">${x0&&x0.nay_so<x0.truoc_so?`Giảm nhiều nhất: <b>${esc(x0.g)}</b>, ${tr(x0.truoc_so-x0.nay_so)} triệu. `:''}${x1&&x1.nay_so>x1.truoc_so?`Tăng nhiều nhất: <b>${esc(x1.g)}</b>, ${tr(x1.nay_so-x1.truoc_so)} triệu.`:''}</p></div>`+
  kv([[`Tháng ${r.thang}, đến ${dm(r.den)}`,tr(T.nay)+' triệu',r.so_ngay+' ngày có số'],[`Tháng ${r.truoc}, cùng ngày`,tr(T.truoc_so)+' triệu'],[`Dự kiến cả tháng ${r.thang}`,tr(T.du_kien)+' triệu',r.du_truoc?tl(T.du_kien,T.truoc)+' so cả tháng '+r.truoc:'',cls(T.du_kien-T.truoc)]])+
  `<h2>Từng ngành hàng</h2><p class="sub">Đơn vị triệu đồng, chưa VAT. So các ngày có số ở cả hai tháng${r.do_dang?', chưa tính '+dm(r.den)+' vì file mới '+(r.gio?'đến '+r.gio:'có một phần ngày'):''}. Dự kiến = trung bình mỗi ngày × ${r.ca_thang} ngày.</p>`+
- bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)]);
+ bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)])+giaiTrinh(r);
+}
+/* Giải trình các ngành giảm: tuần nào, ngày nào, sản phẩm nào */
+function giaiTrinh(r){
+ const G=D.gt;if(!G||!G.ds.length)return'';const l=G.ds,h=x=>x.nay-x.truoc,mx=-h(l[0]),A='T'+r.truoc,B='T'+r.thang,b=G.bill,thieu=l.filter(x=>!x.sku_ngay.length);
+ const o=x=>`<td class="${cls(h(x))}">${dau(h(x),tr)}</td><td class="${cls(h(x))}">${tl(x.nay,x.truoc)}</td>`,kn=x=>x.tu===x.den?x.tu:x.tu+'–'+x.den,so=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:1});
+ return `<h2>Giải trình ngành âm doanh thu</h2><p class="sub">${l.length} ngành giảm so với tháng ${r.truoc}, tổng ${tr(-sum(l,h))} triệu, tính trên cùng ${r.so_ngay_so} ngày. Triệu đồng, chưa VAT. Bấm vào ngành để xem giảm ở đâu.</p>`+
+ (b?`<p style="margin:0 0 12px">Lượt bill cả cửa hàng cùng kỳ: <b>${nf(b.nay)}</b> so với ${nf(b.truoc)} (${tl(b.nay,b.truoc)}).</p>`:'')+
+ (thieu.length?`<p class="warn" style="margin:0 0 12px"><b>Chưa có chi tiết sản phẩm âm${thieu.length<l.length?' của: '+thieu.map(x=>esc(x.g)).join(', '):''}.</b> Cần file Doanh thu chi tiết của cùng những ngày đó ở cả tháng ${r.truoc} và tháng ${r.thang}. Bỏ file vào Drive thì bảng sản phẩm tự hiện trong từng ngành.</p>`:'')+
+ l.map((x,i)=>{const w=x.tuan.slice().sort((p,q)=>h(p)-h(q))[0];return `<details${i?'':' open'}><summary><b>${esc(x.g)}</b><span class="dn">${dau(h(x),tr)}</span><small>${tl(x.nay,x.truoc)} · thấp hơn ở ${x.giam}/${x.so_ngay} ngày${h(w)<0?` · giảm nhiều nhất ngày ${kn(w)}: ${tr(-h(w))}`:''}${x.so_am?` · ${nf(x.so_am)} sản phẩm âm`:''}</small><div class="trk r"><i style="width:${h(x)/-mx*100}%"></i></div></summary>`+
+  bang(['Theo tuần',A,B,'Chênh lệch','%'],x.tuan.map(t=>`<tr><td>Ngày ${kn(t)}</td><td>${tr(t.truoc)}</td><td>${tr(t.nay)}</td>${o(t)}</tr>`))+
+  bang(['Ngày giảm nhiều nhất',A,B,'Chênh lệch','%'],x.ngay.map(t=>`<tr><td>Ngày ${t.d}</td><td>${tr(t.truoc)}</td><td>${tr(t.nay)}</td>${o(t)}</tr>`))+
+  (x.sku_ngay.length?`<p class="sub" style="margin:14px 0 4px"><b>${nf(x.so_am)} sản phẩm âm</b>, tổng giảm ${tien(-x.tong_am)}. So ${x.sku_ngay.length} ngày có file ở cả hai tháng (${x.sku_ngay.join(', ')}). Doanh thu tính nghìn đồng${x.so_am>x.sku.length?`, hiện ${x.sku.length} sản phẩm giảm nhiều nhất`:''}.</p>`+
+   bang(['Sản phẩm',A,B,'Chênh lệch','SL '+A,'SL '+B],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.nh)}</span></td><td>${k(y.truoc)}</td><td>${k(y.nay)}</td><td class="dn">${dau(h(y),k)}</td><td>${so(y.qt)}</td><td>${y.qn?so(y.qn):'không bán'}</td></tr>`)):'')+
+  '</details>'}).join('');
 }
 const FRESH=['Thịt','Trái cây','Rau Củ Quả CL','Cá (Hải sản)','Trứng'];
 /* Tab này chỉ hiện Fresh. Doanh thu theo file ngành hàng, giá vốn theo file Kết quả bán Fresh */

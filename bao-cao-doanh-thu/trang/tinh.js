@@ -97,7 +97,7 @@ function docBang(bang, luc, goc) {
     const d = cot('ngay xuat', 'ngay'), g = cot('nganh hang bhx', 'nganh hang'), nh = cot('nhom hang', 'ten nhom hang', 'ma nhom hang'), gv = cot('tong gia von', 'thanh tien gia von', 'tong tien gia von');
     if (gv === null && dau.some(c => c.includes('gia von'))) ghi.push('có cột giá vốn nhưng chưa rõ là đơn giá hay tổng tiền, nên chưa dùng');
     if (d === null) ghi.push(`không có cột ngày, tính là ngày ${luc.slice(8, 10)}/${luc.slice(5, 7)}`);
-    for (const r of than) { const x = d !== null ? docNgay(lay(r, d)) : luc.slice(0, 10); if (x && chu(r, m)) them(r, x, {c: chu(r, m), n: chu(r, n), g: nganh(chu(r, g)), nh: boMa(chu(r, nh)), v: so(r, v), q: so(r, q), gv: gv !== null ? so(r, gv) : null}) }
+    for (const r of than) { const x = d !== null ? docNgay(lay(r, d)) : luc.slice(0, 10); if (x && chu(r, m)) them(r, x, {c: chu(r, m), n: chu(r, n), g: nganh(chu(r, g)), nh: boMa(chu(r, nh)), v: so(r, v), q: so(r, q), gv: gv !== null ? so(r, gv) : null, ...(x === luc.slice(0, 10) && +luc.slice(11, 13) < GIO_DONG_CUA ? {dd: 1} : {})}) }
   } else if (loai === 'H') {
     const d = can('ngay huy'), m = can('ma san pham'), n = cot('ten san pham'), q = cot('sl huy'), v = can('thanh tien'), u = cot('dvt'), g = cot('nganh hang bhx', 'nganh hang');
     for (const r of than) { const x = docNgay(lay(r, d)); if (x && chu(r, m)) them(r, x, {c: chu(r, m), n: chu(r, n), u: chu(r, u), q: so(r, q), v: so(r, v), ng: chu(r, g)}) }
@@ -122,16 +122,17 @@ function napFile(o, bangs, luc, goc) {
   luc = gioVN(luc);
   try {
     const ds = bangs.map(b => docBang(b, luc, goc)).filter(Boolean);
-    if (!ds.length) o.loi.push(`${goc}: không nhận ra loại file`);
+    if (!ds.length) o.loi.push(`${goc}: ${bangs.some(b => b.some(r => r.some(c => c != null && c !== ''))) ? 'không nhận ra loại file' : 'file trống, không có số nào'}`);
     for (const {loai, bg, ghi} of ds) {
       o.loi.push(...ghi.map(x => `${goc}: ${x}`));
       if (!bg.length) { o.loi.push(`${goc}: không có dòng dữ liệu`); continue }
       const ky = new Map();
       for (const r of bg) { if (r.s && r.st) o.ten[r.s] = r.st; if (!ky.has(r.s)) ky.set(r.s, new Set()); ky.get(r.s).add(r.d) }
       const gs = loai === 'K' ? new Set(bg.map(r => nganh(r.g))) : null, bien = new Map([...ky].map(([s, x]) => { const l = [...x].sort(); return [s, [l[0], l.at(-1)]] }));
-      const cu = loai === 'H' || loai === 'K' ? r => { const b = bien.get(r.s); return b && b[0] <= r.d && r.d <= b[1] && (!gs || gs.has(nganh(r.g))) } : r => ky.get(r.s)?.has(r.d);
+      const coC = new Set(loai === 'C' ? bg.map(r => JSON.stringify([r.s, r.d, r.g])) : []);
+      const cu = loai === 'H' || loai === 'K' ? r => { const b = bien.get(r.s); return b && b[0] <= r.d && r.d <= b[1] && (!gs || gs.has(nganh(r.g))) } : loai === 'C' ? r => coC.has(JSON.stringify([r.s, r.d, r.g])) : r => ky.get(r.s)?.has(r.d);
       o.kho[loai] = [...o.kho[loai].filter(r => !cu(r)), ...bg];
-      if (o.luot[loai]) o.luot[loai].push([luc, bg]);
+      if (o.luot[loai]) o.luot[loai].push([luc, loai === 'C' ? o.kho.C.filter(r => ky.get(r.s)?.has(r.d)) : bg]);
       const ng = bg.map(r => r.d).sort();
       o.nguon.push({ten: goc, loai: LOAI[loai], luc, tu: ng[0], den: ng.at(-1)});
     }
@@ -160,6 +161,28 @@ function quyFmcg(cs, R, K) {
   }
   const h = [true, false].map(de => { const ds = dong.filter(x => x.de === de), t = {}; for (const k of ['dt', 'quy', 'mat', 'quy_nay', 'mat_nay', 'v', 'nay']) t[k] = tong(ds, x => x[k]); t.con = t.quy - Math.max(0, t.mat); return {...t, de, ds} });
   return {den, den_r: lonNhat(R, r => r.d), he_so: cs.he_so_mat, co_kk: K.length > 0, thieu_nhom: R.some(r => !r.nh), trach_nhiem: tong(h, x => Math.max(0, -x.con)), hai: h};
+}
+
+// Các ngành giảm so tháng trước (cùng ngày): giảm ở tuần nào, ngày nào, sản phẩm nào
+function giaiTrinh(ng, R, C, S) {
+  const m1 = ng.den.slice(0, 7), m0 = thangTruoc(ng.den).slice(0, 7), ngayCua = m => new Set(R.filter(r => r.d.startsWith(m)).map(r => r.d.slice(8))), nb = ngayCua(m0);
+  const chung = [...ngayCua(m1)].filter(d => nb.has(d) && !(ng.do_dang && d === ng.den.slice(8))).sort();
+  const cap = chung.map(d => [S.get(`${m1}-${d}`)?.b, S.get(`${m0}-${d}`)?.b]).filter(x => x[0] && x[1]);
+  const ds = ng.ds.filter(x => x.truoc_so && x.nay_so < x.truoc_so).map(x => {
+    const theo = m => new Map(chung.map(d => [d, tong(R.filter(r => r.g === x.g && r.d === `${m}-${d}`), r => r.v)])), n = theo(m1), t = theo(m0);
+    const tuan = [[1, 7], [8, 14], [15, 21], [22, 31]].map(([a, b]) => chung.filter(d => a <= +d && +d <= b)).filter(l => l.length).map(l => ({tu: l[0], den: l.at(-1), nay: tong(l, d => n.get(d)), truoc: tong(l, d => t.get(d))}));
+    const lech = y => y.truoc - y.nay, ngay = giamDan(chung.map(d => ({d, nay: n.get(d), truoc: t.get(d)})).filter(y => y.nay < y.truoc), lech);
+    const dong = C.filter(r => r.g === x.g), dd = new Set(dong.filter(r => r.dd).map(r => r.d)), co = m => new Set(dong.filter(r => r.d.startsWith(m) && !dd.has(r.d)).map(r => r.d.slice(8)));
+    const c0 = co(m0), cs = new Set([...co(m1)].filter(d => c0.has(d))), sku = new Map();
+    for (const r of dong) {
+      const nay = r.d.startsWith(m1); if (!cs.has(r.d.slice(8)) || !nay && !r.d.startsWith(m0)) continue;
+      if (!sku.has(r.c)) sku.set(r.c, {c: r.c, n: r.n, nh: r.nh || KHONG_RO, nay: 0, truoc: 0, qn: 0, qt: 0});
+      const y = sku.get(r.c); y[nay ? 'nay' : 'truoc'] += r.v; y[nay ? 'qn' : 'qt'] += r.q;
+    }
+    const am = giamDan([...sku.values()].filter(y => y.nay < y.truoc), lech);
+    return {g: x.g, nay: x.nay_so, truoc: x.truoc_so, giam: ngay.length, so_ngay: chung.length, tuan, ngay: ngay.slice(0, 5), sku_ngay: [...cs].sort(), so_am: am.length, tong_am: tong(am, y => y.nay - y.truoc), sku: am.slice(0, 50)};
+  });
+  return {bill: cap.length ? {nay: tong(cap, x => x[0]), truoc: tong(cap, x => x[1])} : null, ds: giamDan(ds, x => x.truoc - x.nay)};
 }
 
 // Ngày này đã bán trọn trong file chưa: xét giờ đưa file, không xét giờ đang xem
@@ -220,6 +243,8 @@ function tongHop(o, bayGio) {
     ra.sku = {ngay: d0, luc: ban.at(-1)[0], nguon: LOAI[lp], luc_truoc: co2 ? ban.at(-2)[0] : null, so_ngay: new Set(C1.map(r => r.d)).size, ds: giamDan([...sku.values()], x => x.v)};
   }
   if (cua.F.length) { const t = lonNhat(cua.F, r => r.d); ra.fresh = {thang: +t.slice(5, 7), ds: cua.F.filter(r => r.d === t).map(({g, dt, gv, ln}) => ({g, dt, gv, ln}))} }
+
+  if (R.length) ra.gt = giaiTrinh(ra.ng, R, C, S);
 
   // Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
   ra.cuoi_ngay = gio >= GIO_CUOI_NGAY;

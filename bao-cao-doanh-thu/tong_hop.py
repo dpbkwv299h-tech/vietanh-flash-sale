@@ -97,11 +97,21 @@ def loai_file(dau):
     return None
 
 
+def cac_bang(duong):
+    if duong.suffix.lower() == ".parquet":
+        try:
+            import pyarrow.parquet as pq
+        except ImportError:
+            raise LoiDuLieu("cần chạy 'pip install pyarrow' để đọc file .parquet")
+        t = pq.read_table(duong)
+        return [[tuple(t.column_names), *zip(*(c.to_pylist() for c in t.columns))]]
+    return [list(ws.iter_rows(values_only=True)) for ws in load_workbook(duong, data_only=True).worksheets]
+
+
 def doc_excel(duong, luc):
     """Trả về [(loại, bản ghi, lưu ý)] cho từng sheet nhận ra được."""
     ra = []
-    for ws in load_workbook(duong, data_only=True).worksheets:
-        dong = list(ws.iter_rows(values_only=True))
+    for dong in cac_bang(duong):
         for i, r in enumerate(dong[:20]):
             dau = [chuan(c) for c in r]
             loai = loai_file(dau)
@@ -160,7 +170,9 @@ def doc_excel(duong, luc):
                 ng = doc_ngay(lay(r, d)) if d is not None else luc.date()
                 if ng and chu(r, m):
                     them(r, ng, c=chu(r, m), n=chu(r, n), g=nganh(chu(r, g)), nh=bo_ma(chu(r, nh)),
-                         v=so(r, v), q=so(r, q), gv=so(r, gv) if gv is not None else None)
+                         v=so(r, v), q=so(r, q), gv=so(r, gv) if gv is not None else None,
+                         # số của ngày còn đang bán lúc đưa file
+                         **({"dd": 1} if ng == luc.date() and luc.hour < GIO_DONG_CUA else {}))
         elif loai == "H":
             d, m, n = cot("ngay huy", bat_buoc=True), cot("ma san pham", bat_buoc=True), cot("ten san pham")
             q, v, u, g = cot("sl huy"), cot("thanh tien", bat_buoc=True), cot("dvt"), cot("nganh hang bhx", "nganh hang")
@@ -198,7 +210,7 @@ def nap(thu_muc, manifest):
     ten, nguon, loi, luot = {}, [], [], {"S": [], "C": [], "M": []}
     ds, da_nap = [], set()
     for f in Path(thu_muc).iterdir():
-        if f.suffix.lower() in (".xlsx", ".xlsm", ".json") and not f.name.startswith("~"):
+        if f.suffix.lower() in (".xlsx", ".xlsm", ".parquet", ".json") and not f.name.startswith("~"):
             g = manifest.get(f.name)
             goc = g.get("ten", f.name) if isinstance(g, dict) else f.name
             g = g["luc"] if isinstance(g, dict) else g
@@ -226,7 +238,8 @@ def nap(thu_muc, manifest):
                 continue
             sheets = doc_excel(f, luc)
             if not sheets:
-                loi.append(f"{goc}: không nhận ra loại file")
+                co = any(c not in (None, "") for b in cac_bang(f) for r in b for c in r)
+                loi.append(f"{goc}: " + ("không nhận ra loại file" if co else "file trống, không có số nào"))
             for loai, bg, ghi in sheets:
                 loi += [f"{goc}: {x}" for x in ghi]
                 if not bg:
@@ -243,11 +256,14 @@ def nap(thu_muc, manifest):
                 if loai in "HK":  # ngày không có dòng nào vẫn thuộc kỳ của file
                     cu = lambda r: r["s"] in ky and min(ky[r["s"]]) <= r["d"] <= max(ky[r["s"]]) \
                         and (gs is None or nganh(r["g"]) in gs)
+                elif loai == "C":  # có thể xuất riêng vài ngành: các ngành khác trong ngày giữ nguyên
+                    co = {(r["s"], r["d"], r["g"]) for r in bg}
+                    cu = lambda r: (r["s"], r["d"], r["g"]) in co
                 else:
                     cu = lambda r: r["d"] in ky.get(r["s"], ())
                 kho[loai] = [r for r in kho[loai] if not cu(r)] + bg
-                if loai in luot:
-                    luot[loai].append((luc, bg))
+                if loai in luot:  # chi tiết SKU: lưu cả ngày sau khi ghép, để so hai lượt không lệch ngành
+                    luot[loai].append((luc, [r for r in kho[loai] if r["d"] in ky.get(r["s"], ())] if loai == "C" else bg))
                 nguon.append(dict(ten=goc, loai=LOAI[loai], luc=luc.isoformat(timespec="minutes"),
                                   tu=min(r["d"] for r in bg), den=max(r["d"] for r in bg)))
         except Exception as e:  # một file hỏng không được làm mất cả báo cáo
@@ -320,6 +336,39 @@ def quy_fmcg(cs, R, K):
         hai.append(dict(t, de=de, ds=ds))
     return dict(den=den, den_r=den_r, he_so=cs["he_so_mat"], co_kk=bool(K), thieu_nhom=any(not r.get("nh") for r in R),
                 trach_nhiem=sum(max(0, -h["con"]) for h in hai), hai=hai)  # hai nhóm không cấn trừ cho nhau
+
+
+def giai_trinh(ng, a, b, chung, C, S):
+    """Các ngành giảm so tháng trước (cùng ngày): giảm ở tuần nào, ngày nào, sản phẩm nào."""
+    nam_thang = [max(r["d"] for r in x)[:7] if x else "" for x in (a, b)]
+    bill = [[S.get(f"{t}-{d}", {}).get("b") for d in sorted(chung)] for t in nam_thang]
+    cap = [(x, y) for x, y in zip(*bill) if x and y]
+    ra = dict(bill=dict(nay=sum(x for x, _ in cap), truoc=sum(y for _, y in cap)) if cap else None, ds=[])
+    for x in ng["ds"]:
+        if not x["truoc_so"] or x["nay_so"] >= x["truoc_so"]:
+            continue
+        n, t = ({d: sum(r["v"] for r in ds if r["g"] == x["g"] and r["d"][8:] == d) for d in sorted(chung)} for ds in (a, b))
+        tuan = []
+        for tu, den in ((1, 7), (8, 14), (15, 21), (22, 31)):
+            ds = [d for d in n if tu <= int(d) <= den]
+            if ds:
+                tuan.append(dict(tu=ds[0], den=ds[-1], nay=sum(n[d] for d in ds), truoc=sum(t[d] for d in ds)))
+        ngay = sorted((dict(d=d, nay=n[d], truoc=t[d]) for d in n if n[d] < t[d]), key=lambda y: y["nay"] - y["truoc"])
+        dong = [r for r in C if r["g"] == x["g"]]
+        do = {r["d"] for r in dong if r.get("dd")}
+        co = [{r["d"][8:] for r in dong if r["d"][:7] == m and r["d"] not in do} for m in nam_thang]
+        cs, sku = co[0] & co[1], {}
+        for r in dong:
+            if r["d"][8:] in cs and r["d"][:7] in nam_thang:
+                y = sku.setdefault(r["c"], dict(c=r["c"], n=r["n"], nh=r["nh"] or KHONG_RO, nay=0, truoc=0, qn=0, qt=0))
+                k = r["d"][:7] == nam_thang[0]
+                y["nay" if k else "truoc"] += r["v"]
+                y["qn" if k else "qt"] += r["q"]
+        am = sorted((y for y in sku.values() if y["nay"] < y["truoc"]), key=lambda y: y["nay"] - y["truoc"])
+        ra["ds"].append(dict(g=x["g"], nay=x["nay_so"], truoc=x["truoc_so"], giam=len(ngay), so_ngay=len(n), tuan=tuan, ngay=ngay[:5],
+                             sku_ngay=sorted(cs), so_am=len(am), tong_am=sum(y["nay"] - y["truoc"] for y in am), sku=am[:50]))
+    ra["ds"].sort(key=lambda x: x["nay"] - x["truoc"])
+    return ra
 
 
 def do_dang(nguon, loai, ngay, bay_gio):
@@ -418,6 +467,9 @@ def tong_hop(kho, luot, ten, st, bay_gio, nguon=()):
         t = max(r["d"] for r in cua["F"])
         ra["fresh"] = dict(thang=int(t[5:7]), ds=[dict(g=r["g"], dt=r["dt"], gv=r["gv"], ln=r["ln"]) for r in cua["F"] if r["d"] == t])
 
+    if R:
+        ra["gt"] = giai_trinh(ra["ng"], a, b, chung, C, S)
+
     # Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
     han = nay if bay_gio.hour >= GIO_CUOI_NGAY else (bay_gio.date() - timedelta(1)).isoformat()
     H, K = ([r for r in cua[k] if r["d"] <= han] for k in "HK")
@@ -477,7 +529,7 @@ def main():
     kho, luot, ten, nguon, loi = nap(a.thu_muc, mf)
     if not any(kho.values()):
         sys.exit("LỖI: chưa có dữ liệu nào đọc được. " + "; ".join(loi))
-    tep = sorted(f.stem for f in Path(a.thu_muc).iterdir() if f.suffix.lower() in (".xlsx", ".xlsm", ".json"))
+    tep = sorted(f.stem for f in Path(a.thu_muc).iterdir() if f.suffix.lower() in (".xlsx", ".xlsm", ".parquet", ".json"))
     goi = json.dumps(goi_kho(kho, luot, ten, nguon, loi, tep, a.st), ensure_ascii=False, separators=(",", ":"))
     Path(a.ra).with_name("kho.json").write_text(goi, "utf-8")
     ra = tong_hop(kho, luot, ten, a.st, bg, nguon)

@@ -149,6 +149,20 @@ class Test(unittest.TestCase):
         self.assertEqual(hoi("2026-12-28T20:27+07:00"), (True, "20:27"))
         self.assertEqual([hoi(x)[0] for x in ("2026-12-28T22:10+07:00", "2026-12-29T08:00+07:00")], [False, False])
 
+    def test_giai_trinh_nganh_am(self):
+        C = [dict(d=d, g="Thịt", c=c, n=c, nh="", v=v, q=1, **k) for d, c, v, k in (
+            ("2026-11-01", "A", 50, {}), ("2026-11-01", "B", 9, {}), ("2026-12-01", "A", 20, {}), ("2026-12-01", "C", 5, {}),
+            ("2026-11-02", "A", 99, {}), ("2026-12-02", "A", 1, {"dd": 1}))]  # ngày 2 còn đang bán: không so
+        a, b = ([dict(d=f"2026-{m}-{d}", g=g, v=v) for d, g, v in ds] for m, ds in (
+            (12, [("01", "Thịt", 25), ("08", "Thịt", 70), ("01", "Trứng", 9)]), (11, [("01", "Thịt", 59), ("08", "Thịt", 60), ("01", "Trứng", 8)])))
+        ng = dict(ds=[dict(g="Thịt", nay_so=95, truoc_so=119), dict(g="Trứng", nay_so=9, truoc_so=8)])
+        r = t.giai_trinh(ng, a, b, {"01", "08"}, C, {"2026-12-01": {"b": 3}, "2026-11-01": {"b": 4}})
+        self.assertEqual((r["bill"], [x["g"] for x in r["ds"]]), ({"nay": 3, "truoc": 4}, ["Thịt"]))
+        x = r["ds"][0]
+        self.assertEqual((x["giam"], [y["nay"] - y["truoc"] for y in x["tuan"]], x["sku_ngay"]), (1, [-34, 10], ["01"]))
+        self.assertEqual([(y["c"], y["nay"], y["truoc"]) for y in x["sku"]], [("A", 20, 50), ("B", 0, 9)])
+        self.assertEqual((x["so_am"], x["tong_am"]), (2, -39))
+
     def test_kiem_ke_xuat_rieng_tung_nganh(self):
         with tempfile.TemporaryDirectory() as d:
             mf = dung(d, set(FILES) - {"kk.xlsx"})

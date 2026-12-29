@@ -72,12 +72,17 @@ class SoVoiPython(unittest.TestCase):
                     for g, h, v in (("Chăm sóc cá nhân", "12 - Dầu gội", 9), ("Thực phẩm - Gia vị các loại", "Xúc xích", 7), ("Thịt", "Heo", 5), ("Hàng lạ", None, 3))],
             "c1": [c, [n(28), 31325, ST, "11", "GỘI", None, "Dầu gội", 1, 50, 40]],
             "c2": [c, [n(28), 31325, ST, "11", "GỘI", None, "Dầu gội", 3, 150, 120], [n(28), 31325, ST, "12", "LẠ", "999 - Mới", None, .5, 70, None]],
+            # tháng trước bán nhiều hơn; ngày 27 chỉ có ở tháng 12 nên không đem so
+            "c3": [c, *([n(1).replace(month=m), 31325, ST, "21", "BA RỌI", "Thịt gia cầm gia súc các loại", "Heo", q, q * 10, None] for m, q in ((11, 9), (12, 2))),
+                   [n(1).replace(month=11), 31325, ST, "22", "NẠC", "Thịt gia cầm gia súc các loại", "Heo", 1, 5, None], [n(27), 31325, ST, "21", "BA RỌI", "Thịt gia cầm gia súc các loại", "Heo", 1, 7, None]],
+            "r2": [["Ngày xuất", "Mã siêu thị", "Ngành hàng BHX", "Nhóm hàng", "Doanh thu"], [n(1), "31325 - " + ST, "Thịt", "Heo", 2], [n(1), "31325 - " + ST, "Hàng lạ", "", 9]],
             "h": [["Mã siêu thị", "Siêu thị", "Mã sản phẩm", "Tên sản phẩm", "SL Hủy", "Thành tiền", "Ngày hủy"],
                   [31325, ST, 77, "CÁ LÓC", .2, 900, "28/12/2026 21:00"], [31325, ST, "11", "GỘI", 1, 50, "27/12/2026 21:00"], [31325, ST, "78", "???", 1, 5, "01/12/2026"]],
             "k": [k, [31325, ST, "Mỹ phẩm các loại", "Dầu gội", "11   ", "GỘI", 1, 4000, "Đã duyệt", n(28)], [31325, ST, "Thực phẩm - Gia vị các loại", "Xúc xích", "13", "XX", -1, -20, "Đã duyệt", n(27)],
                   [31325, ST, "Thịt gia cầm gia súc các loại", "Heo", "14", "HEO", 1, 30, "Từ chối", n(28)], [31325, ST, "Rau củ các loại", "Rau", "15", "RAU", 1, 33, "Đã duyệt", n(28)]],
             "f": [["Tháng", "Mã siêu thị", "Ngành hàng", "DT FRESH tính giá vốn", "Giá vốn cơ bản lũy kế đến ngày hôm qua", "LN lũy kế"], [202612, 31325, "Thịt", 100, 90, 10]],
             "la": [["Cột", "Lạ"], [1, 2]],
+            "trong": [],
             "loi": [["Mã siêu thị", "SL Hủy", "Ngày hủy"], [31325, 1, "28/12/2026"]],
         }
         with tempfile.TemporaryDirectory() as t:
