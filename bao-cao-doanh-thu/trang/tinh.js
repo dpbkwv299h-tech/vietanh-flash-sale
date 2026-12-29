@@ -163,20 +163,29 @@ function quyFmcg(cs, R, K) {
   return {den, den_r: lonNhat(R, r => r.d), he_so: cs.he_so_mat, co_kk: K.length > 0, thieu_nhom: R.some(r => !r.nh), trach_nhiem: tong(h, x => Math.max(0, -x.con)), hai: h};
 }
 
-// Các ngành giảm so tháng trước (cùng ngày), kèm sản phẩm giảm khi có chi tiết SKU của cả hai tháng
-function giaiTrinh(ng, C) {
-  const m1 = ng.den.slice(0, 7), m0 = thangTruoc(ng.den).slice(0, 7), lech = y => y.truoc - y.nay;
-  return {ds: giamDan(ng.ds.filter(x => x.truoc_so && x.nay_so < x.truoc_so).map(x => {
-    const dong = C.filter(r => r.g === x.g), dd = new Set(dong.filter(r => r.dd).map(r => r.d)), co = m => new Set(dong.filter(r => r.d.startsWith(m) && !dd.has(r.d)).map(r => r.d.slice(8)));
+// Doanh thu từng SKU hai tháng, theo ngành. Chỉ so các ngày ngành đó có số trọn ngày ở cả hai tháng; chưa có ngày chung thì chỉ có số tháng trước
+function soSku(ng, coTruoc, C) {
+  const m1 = ng.den.slice(0, 7), m0 = coTruoc ? thangTruoc(ng.den).slice(0, 7) : '-', theo = new Map(), ds = [];
+  for (const r of C) { const m = r.d.slice(0, 7); if (m === m1 || m === m0) theo.has(r.g) ? theo.get(r.g).push(r) : theo.set(r.g, [r]) }
+  const quen = ng.ds.map(x => x.g);
+  for (const g of [...quen, ...[...theo.keys()].filter(g => !quen.includes(g)).sort()]) {
+    const dong = theo.get(g) || [], dd = new Set(dong.filter(r => r.dd).map(r => r.d)), co = m => new Set(dong.filter(r => r.d.startsWith(m) && !dd.has(r.d)).map(r => r.d.slice(8)));
     const c0 = co(m0), cs = new Set([...co(m1)].filter(d => c0.has(d))), sku = new Map();
     for (const r of dong) {
-      const nay = r.d.startsWith(m1); if (!cs.has(r.d.slice(8)) || !nay && !r.d.startsWith(m0)) continue;
-      if (!sku.has(r.c)) sku.set(r.c, {c: r.c, n: r.n, nh: r.nh || KHONG_RO, nay: 0, truoc: 0, qn: 0, qt: 0});
+      const nay = r.d.startsWith(m1); if (!(cs.has(r.d.slice(8)) || !cs.size && !nay)) continue;
+      if (!sku.has(r.c)) sku.set(r.c, {c: r.c, n: r.n, nh: r.nh || KHONG_RO, nay: cs.size ? 0 : null, truoc: 0, qn: 0, qt: 0});
       const y = sku.get(r.c); y[nay ? 'nay' : 'truoc'] += r.v; y[nay ? 'qn' : 'qt'] += r.q;
     }
-    const am = giamDan([...sku.values()].filter(y => y.nay < y.truoc), lech);
-    return {g: x.g, nay: x.nay_so, truoc: x.truoc_so, sku_ngay: [...cs].sort(), so_am: am.length, tong_am: tong(am, y => y.nay - y.truoc), sku: am.slice(0, 50)};
-  }), lech)};
+    if (!sku.size) continue;
+    const l = [...sku.values()].sort((x, y) => y.truoc - x.truoc || (x.c < y.c ? -1 : 1));
+    ds.push({g, ngay: [...cs].sort(), ngay_truoc: [...c0].sort(), nay: cs.size ? tong(l, y => y.nay) : null, truoc: tong(l, y => y.truoc), sku: l});
+  }
+  return {ngay_nay: [...new Set(C.filter(r => r.d.startsWith(m1)).map(r => r.d.slice(8)))].sort(), ds};
+}
+// kho.json lưu chi tiết SKU dạng gọn (tong_hop.py, goi_kho)
+function moKho(o) {
+  if (o.C) { o.kho.C = o.C.dong.map(([i, d, v, q, gv, dd]) => { const [s, st, c, n, g, nh] = o.C.sp[i]; return {s, st, d, c, n, g, nh, v, q, gv, ...(dd ? {dd} : {})} }); delete o.C }
+  return o;
 }
 
 // Ngày này đã bán trọn trong file chưa: xét giờ đưa file, không xét giờ đang xem
@@ -238,7 +247,7 @@ function tongHop(o, bayGio) {
   }
   if (cua.F.length) { const t = lonNhat(cua.F, r => r.d); ra.fresh = {thang: +t.slice(5, 7), ds: cua.F.filter(r => r.d === t).map(({g, dt, gv, ln}) => ({g, dt, gv, ln}))} }
 
-  if (R.length) ra.gt = giaiTrinh(ra.ng, C);
+  if (R.length && C.length) ra.ss = soSku(ra.ng, R.some(r => r.d.startsWith(thangTruoc(ra.ng.den).slice(0, 7))), C);
 
   // Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
   ra.cuoi_ngay = gio >= GIO_CUOI_NGAY;
@@ -266,5 +275,5 @@ function napExcel(XLSX, o, bytes, luc, goc) {
   catch (e) { o.loi.push(`${goc}: không mở được file`); return }
   napFile(o, bangs, luc, goc);
 }
-return {napFile, napExcel, tongHop, gioVN};
+return {moKho, napFile, napExcel, tongHop, gioVN};
 })();

@@ -15,7 +15,7 @@ O = Path(__file__).parent
 CHAY = """
 const fs=require('fs'),vm=require('vm'),[,,thu,tep,...gio]=process.argv;
 for(const f of ['xlsx.mini.min.js','tinh.js'])vm.runInThisContext(fs.readFileSync(thu+'/'+f,'utf8'));const X=globalThis.XLSX;
-const o=JSON.parse(fs.readFileSync(tep+'/kho.json'));
+const o=Tinh.moKho(JSON.parse(fs.readFileSync(tep+'/kho.json')));
 for(const [f,luc,ten] of JSON.parse(fs.readFileSync(tep+'/moi.json')))Tinh.napExcel(X,o,fs.readFileSync(f),luc,ten);
 console.log(JSON.stringify(gio.map(g=>Tinh.tongHop(o,g))));
 """

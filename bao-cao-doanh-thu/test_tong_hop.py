@@ -149,18 +149,16 @@ class Test(unittest.TestCase):
         self.assertEqual(hoi("2026-12-28T20:27+07:00"), (True, "20:27"))
         self.assertEqual([hoi(x)[0] for x in ("2026-12-28T22:10+07:00", "2026-12-29T08:00+07:00")], [False, False])
 
-    def test_giai_trinh_nganh_am(self):
-        C = [dict(d=d, g="Thịt", c=c, n=c, nh="", v=v, q=1, **k) for d, c, v, k in (
-            ("2026-11-01", "A", 50, {}), ("2026-11-01", "B", 9, {}), ("2026-12-01", "A", 20, {}), ("2026-12-01", "C", 5, {}),
-            ("2026-11-02", "A", 99, {}), ("2026-12-02", "A", 1, {"dd": 1}))]  # ngày 2 còn đang bán: không so
-        a, b = ([dict(d=f"2026-{m}-{d}", g=g, v=v) for d, g, v in ds] for m, ds in (
-            (12, [("01", "Thịt", 25), ("08", "Thịt", 70), ("01", "Trứng", 9)]), (11, [("01", "Thịt", 59), ("08", "Thịt", 60), ("01", "Trứng", 8)])))
-        ng = dict(ds=[dict(g="Thịt", nay_so=95, truoc_so=119), dict(g="Trứng", nay_so=9, truoc_so=8)])
-        r = t.giai_trinh(ng, a, b, C)
-        self.assertEqual([(x["g"], x["sku_ngay"]) for x in r["ds"]], [("Thịt", ["01"])])
-        x = r["ds"][0]
-        self.assertEqual([(y["c"], y["nay"], y["truoc"]) for y in x["sku"]], [("A", 20, 50), ("B", 0, 9)])
-        self.assertEqual((x["so_am"], x["tong_am"]), (2, -39))
+    def test_so_sku_hai_thang(self):
+        C = [dict(d=d, g=g, c=c, n=c, nh="", v=v, q=1, **k) for d, g, c, v, k in (
+            ("2026-11-01", "Thịt", "A", 50, {}), ("2026-11-01", "Thịt", "B", 9, {}), ("2026-12-01", "Thịt", "A", 20, {}), ("2026-12-01", "Thịt", "C", 5, {}),
+            ("2026-11-02", "Thịt", "A", 99, {}), ("2026-12-02", "Thịt", "A", 1, {"dd": 1}),  # ngày 2 còn đang bán: không so
+            ("2026-11-01", "Lạ", "D", 7, {}), ("2026-11-03", "Lạ", "D", 1, {}), ("2026-10-01", "Lạ", "D", 99, {}))]
+        a, b = [dict(d="2026-12-02")], [dict(d="2026-11-30")]
+        r = t.so_sku(dict(ds=[dict(g="Thịt"), dict(g="Trứng")]), a, b, C)
+        self.assertEqual(r["ngay_nay"], ["01", "02"])
+        self.assertEqual([(x["g"], x["ngay"], x["nay"], x["truoc"]) for x in r["ds"]], [("Thịt", ["01"], 25, 59), ("Lạ", [], None, 8)])
+        self.assertEqual([(y["c"], y["nay"], y["truoc"]) for y in r["ds"][0]["sku"]], [("A", 20, 50), ("B", 0, 9), ("C", 5, 0)])
 
     def test_kiem_ke_xuat_rieng_tung_nganh(self):
         with tempfile.TemporaryDirectory() as d:

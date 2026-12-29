@@ -280,7 +280,12 @@ def goi_kho(kho, luot, ten, nguon, loi, tep, st):
         cua = [(l, [r for r in bg if r["s"] == st]) for l, bg in ds]
         moi = max((r["d"] for _, bg in cua for r in bg), default=None)
         kq[k] = [[l.isoformat(timespec="minutes"), x] for l, bg in cua if (x := [r for r in bg if r["d"] == moi])]
-    return dict(st=st, tep=tep, kho={k: [r for r in kho[k] if r["d"] >= dau] for k in LOAI} | {"P": kho["P"]},
+    gon = {k: [r for r in kho[k] if r["d"] >= dau] for k in LOAI} | {"P": kho["P"]}
+    # chi tiết SKU cả tháng có hàng chục nghìn dòng: tách phần lặp lại ra bảng riêng, tinh.js ghép lại (moKho)
+    sp, dong = {}, []
+    for r in gon.pop("C"):
+        dong.append([sp.setdefault((r["s"], r["st"], r["c"], r["n"], r["g"], r["nh"]), len(sp)), r["d"], r["v"], r["q"], r["gv"], r.get("dd", 0)])
+    return dict(st=st, tep=tep, kho=gon, C=dict(sp=[list(x) for x in sp], dong=dong),
                 luot=kq, ten=ten, nguon=nguon, loi=loi)
 
 
@@ -338,26 +343,29 @@ def quy_fmcg(cs, R, K):
                 trach_nhiem=sum(max(0, -h["con"]) for h in hai), hai=hai)  # hai nhóm không cấn trừ cho nhau
 
 
-def giai_trinh(ng, a, b, C):
-    """Các ngành giảm so tháng trước (cùng ngày), kèm sản phẩm giảm khi có chi tiết SKU của cả hai tháng."""
-    nam_thang, ra = [max(r["d"] for r in x)[:7] if x else "" for x in (a, b)], []
-    for x in ng["ds"]:
-        if not x["truoc_so"] or x["nay_so"] >= x["truoc_so"]:
-            continue
-        dong = [r for r in C if r["g"] == x["g"]]
+def so_sku(ng, a, b, C):
+    """Doanh thu từng SKU hai tháng, theo ngành. Chỉ so các ngày ngành đó có số trọn ngày ở cả hai tháng.
+    Chưa có ngày chung thì ngay=[] và chỉ có số tháng trước (nay=None)."""
+    nam_thang = [max(r["d"] for r in x)[:7] if x else "" for x in (a, b)]
+    theo, ra = defaultdict(list), []
+    for r in C:
+        if r["d"][:7] in nam_thang:
+            theo[r["g"]].append(r)
+    for g in [x["g"] for x in ng["ds"]] + sorted(set(theo) - {x["g"] for x in ng["ds"]}):
+        dong = theo.get(g, [])
         do = {r["d"] for r in dong if r.get("dd")}
         co = [{r["d"][8:] for r in dong if r["d"][:7] == m and r["d"] not in do} for m in nam_thang]
         cs, sku = co[0] & co[1], {}
         for r in dong:
-            if r["d"][8:] in cs and r["d"][:7] in nam_thang:
-                y = sku.setdefault(r["c"], dict(c=r["c"], n=r["n"], nh=r["nh"] or KHONG_RO, nay=0, truoc=0, qn=0, qt=0))
-                k = r["d"][:7] == nam_thang[0]
+            k = r["d"][:7] == nam_thang[0]
+            if r["d"][8:] in cs or not cs and not k:
+                y = sku.setdefault(r["c"], dict(c=r["c"], n=r["n"], nh=r["nh"] or KHONG_RO, nay=0 if cs else None, truoc=0, qn=0, qt=0))
                 y["nay" if k else "truoc"] += r["v"]
                 y["qn" if k else "qt"] += r["q"]
-        am = sorted((y for y in sku.values() if y["nay"] < y["truoc"]), key=lambda y: y["nay"] - y["truoc"])
-        ra.append(dict(g=x["g"], nay=x["nay_so"], truoc=x["truoc_so"], sku_ngay=sorted(cs), so_am=len(am),
-                       tong_am=sum(y["nay"] - y["truoc"] for y in am), sku=am[:50]))
-    return dict(ds=sorted(ra, key=lambda x: x["nay"] - x["truoc"]))
+        if sku:
+            ds = sorted(sku.values(), key=lambda y: (-y["truoc"], y["c"]))
+            ra.append(dict(g=g, ngay=sorted(cs), ngay_truoc=sorted(co[1]), nay=sum(y["nay"] for y in ds) if cs else None, truoc=sum(y["truoc"] for y in ds), sku=ds))
+    return dict(ngay_nay=sorted({r["d"][8:] for r in C if r["d"][:7] == nam_thang[0]}), ds=ra)
 
 
 def do_dang(nguon, loai, ngay, bay_gio):
@@ -456,8 +464,8 @@ def tong_hop(kho, luot, ten, st, bay_gio, nguon=()):
         t = max(r["d"] for r in cua["F"])
         ra["fresh"] = dict(thang=int(t[5:7]), ds=[dict(g=r["g"], dt=r["dt"], gv=r["gv"], ln=r["ln"]) for r in cua["F"] if r["d"] == t])
 
-    if R:
-        ra["gt"] = giai_trinh(ra["ng"], a, b, C)
+    if R and C:
+        ra["ss"] = so_sku(ra["ng"], a, b, C)
 
     # Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
     han = nay if bay_gio.hour >= GIO_CUOI_NGAY else (bay_gio.date() - timedelta(1)).isoformat()

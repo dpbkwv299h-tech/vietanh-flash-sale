@@ -52,6 +52,7 @@ summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 .empty{background:var(--soft);border-radius:10px;padding:22px;margin-top:24px;max-width:760px}.empty h2{margin-top:0}
 [hidden]{display:none!important}.gth{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px}
 #chupGt{font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 14px;margin-bottom:10px;border:0;border-radius:8px;background:#00703a;color:#fff;cursor:pointer}#chupGt:disabled{opacity:.7}
+.them{font:600 14px/1.2 inherit;font-family:inherit;min-height:44px;width:100%;margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;cursor:pointer}
 table.gt{table-layout:fixed}.gt th{text-align:left}.gt th:first-child{width:28%}.gt td{text-align:left;white-space:normal;vertical-align:top;overflow-wrap:break-word}.gt td span{display:block;font-size:13px}
 .gt textarea{display:block;width:100%;min-height:60px;padding:8px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:8px;resize:none;overflow:hidden}.gt textarea[hidden]{display:none}.gt textarea:focus-visible{outline-offset:0}.gtd{white-space:pre-wrap;font-size:15px;line-height:1.4}
 footer{overflow-wrap:anywhere;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
@@ -119,18 +120,38 @@ function ng(){
  `<div class="hero"><div><p class="sub" style="margin:0">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}</p><div class="big ${c(T)}">${tl(T.nay_so,T.truoc_so)}</div></div><p style="margin:0;font-size:17px">${x0&&x0.nay_so<x0.truoc_so?`Giảm nhiều nhất: <b>${esc(x0.g)}</b>, ${tr(x0.truoc_so-x0.nay_so)} triệu. `:''}${x1&&x1.nay_so>x1.truoc_so?`Tăng nhiều nhất: <b>${esc(x1.g)}</b>, ${tr(x1.nay_so-x1.truoc_so)} triệu.`:''}</p></div>`+
  kv([[`Tháng ${r.thang}, đến ${dm(r.den)}`,tr(T.nay)+' triệu',r.so_ngay+' ngày có số'],[`Tháng ${r.truoc}, cùng ngày`,tr(T.truoc_so)+' triệu'],[`Dự kiến cả tháng ${r.thang}`,tr(T.du_kien)+' triệu',r.du_truoc?tl(T.du_kien,T.truoc)+' so cả tháng '+r.truoc:'',cls(T.du_kien-T.truoc)]])+
  `<h2>Từng ngành hàng</h2><p class="sub">Đơn vị triệu đồng, chưa VAT. So các ngày có số ở cả hai tháng${r.do_dang?', chưa tính '+dm(r.den)+' vì file mới '+(r.gio?'đến '+r.gio:'có một phần ngày'):''}. Dự kiến = trung bình mỗi ngày × ${r.ca_thang} ngày.</p>`+
- bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)])+giaiTrinh(r);
+ bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)])+giaiTrinh(r)+soSku(r);
 }
 /* Giải trình: mỗi ngành âm một dòng, nguyên nhân và hành động do người dùng tự viết, lưu theo tháng */
 const gtId=g=>D.ng.den.slice(0,7)+'_'+flat(g).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function giaiTrinh(r){
- const G=D.gt;if(!G||!G.ds.length)return'';const h=x=>x.nay-x.truoc,A='T'+r.truoc,B='T'+r.thang,so=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:1}),co=G.ds.filter(x=>x.so_am);
+ const G=r.ds.filter(x=>x.truoc_so&&x.nay_so<x.truoc_so).map(x=>({g:x.g,nay:x.nay_so,truoc:x.truoc_so})).sort((x,y)=>x.nay-x.truoc-y.nay+y.truoc);if(!G.length)return'';const h=x=>x.nay-x.truoc;
  const o=(x,f,t)=>`<td><textarea data-id="${gtId(x.g)}" data-f="${f}" rows="2" aria-label="${t} ngành ${esc(x.g)}" ${gtMo?'':'readonly'}>\n${esc(gtLay(gtId(x.g),f))}</textarea></td>`;
  setTimeout(gtCao);
  return `<section id="gtP"><div class="gth"><h2>Giải trình ngành âm doanh thu</h2><button type="button" id="chupGt" class="koanh">Chụp ảnh giải trình</button></div><p class="sub">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}.<span class="koanh"> Bấm vào ô để viết, chữ tự lưu.</span></p>
- <table class="gt"><thead><tr><th>Ngành hàng âm</th><th>Nguyên nhân</th><th>Hành động</th></tr></thead><tbody>${G.ds.map(x=>`<tr><td><b>${esc(x.g)}</b><span class="dn">▼ ${h(x)>-5e4?tien(-h(x)):tr(-h(x))+' triệu'}</span><span class="dn">${tl(x.nay,x.truoc)}</span></td>${o(x,'nn','Nguyên nhân')}${o(x,'hd','Hành động')}</tr>`).join('')}</tbody></table><p id="gtT" class="sub koanh" role="status" style="margin:8px 0 0">${esc(gtTin)}</p></section>`+
- (co.length?`<h2>Sản phẩm âm doanh thu</h2><p class="sub">Nghìn đồng, so các ngày có file Doanh thu chi tiết ở cả hai tháng. Bấm vào ngành để xem.</p>`+co.map(x=>`<details><summary><b>${esc(x.g)}</b><span class="dn">${dau(x.tong_am,k)}</span><small>${nf(x.so_am)} sản phẩm âm · so ${x.sku_ngay.length} ngày: ${x.sku_ngay.join(', ')}${x.so_am>x.sku.length?` · hiện ${x.sku.length} sản phẩm giảm nhiều nhất`:''}</small></summary>`+
-  bang(['Sản phẩm',A,B,'Chênh lệch','SL '+A,'SL '+B],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.nh)}</span></td><td>${k(y.truoc)}</td><td>${k(y.nay)}</td><td class="dn">${dau(h(y),k)}</td><td>${so(y.qt)}</td><td>${y.qn?so(y.qn):'không bán'}</td></tr>`))+'</details>').join(''):'');
+ <table class="gt"><thead><tr><th>Ngành hàng âm</th><th>Nguyên nhân</th><th>Hành động</th></tr></thead><tbody>${G.map(x=>`<tr><td><b>${esc(x.g)}</b><span class="dn">▼ ${h(x)>-5e4?tien(-h(x)):tr(-h(x))+' triệu'}</span><span class="dn">${tl(x.nay,x.truoc)}</span></td>${o(x,'nn','Nguyên nhân')}${o(x,'hd','Hành động')}</tr>`).join('')}</tbody></table><p id="gtT" class="sub koanh" role="status" style="margin:8px 0 0">${esc(gtTin)}</p></section>`;
+}
+/* Từng SKU theo ngành, tháng này so tháng trước, chỉ trên các ngày có file chi tiết ở cả hai tháng */
+const khoang=l=>{const o=[];for(const d of l){const c=o.at(-1);if(c&&+d===+c[1]+1)c[1]=d;else o.push([d,d])}return o.map(([a,b])=>a===b?a:a+'–'+b).join(', ')};
+function soSku(r){
+ const G=D.ss,A='tháng '+r.truoc,B='tháng '+r.thang;if(!G||!G.ds.some(x=>x.truoc))return`<h2>Từng SKU theo ngành hàng</h2><p class="warn">Chưa có file Doanh thu chi tiết của ${A}.</p>`;
+ const du=r.den.slice(8),thieu=[];for(let d=1;d<=+du-(r.do_dang?1:0);d++){const z=String(d).padStart(2,'0');if(!G.ngay_nay.includes(z))thieu.push(z)}
+ setTimeout(locSoSku);
+ return `<h2>Từng SKU theo ngành hàng: ${B} so với ${A}</h2><p class="sub">Nghìn đồng, chưa VAT. SL là số lượng bán. Chỉ so các ngày có file Doanh thu chi tiết ở cả hai tháng. Bấm vào ngành để xem từng SKU.</p>`+
+ (thieu.length?`<p class="warn" style="margin:0 0 12px"><b>${B[0].toUpperCase()+B.slice(1)} còn thiếu file chi tiết ngày ${khoang(thieu)}.</b> Ngành chưa có ngày chung thì chỉ hiện số ${A}. Bỏ file Doanh thu chi tiết các ngày này vào Drive là đủ để so.</p>`:'')+
+ `<div class="flt"><input id="kq" type="search" placeholder="Tìm tên hoặc mã SKU" aria-label="Tìm SKU hai tháng"><select id="ks" aria-label="Sắp xếp SKU"><option value="am">Giảm nhiều nhất</option><option value="tang">Tăng nhiều nhất</option><option value="truoc">Doanh thu ${A}</option><option value="nay">Doanh thu ${B}</option></select></div><div id="kn"></div>`;
+}
+function locSoSku(){
+ const q=$('kq');if(!q)return;const r=D.ng,A='T'+r.truoc,B='T'+r.thang,h=x=>x.nay==null?0:x.nay-x.truoc,sl=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:1});
+ const ve=()=>{
+  const t=flat(q.value.trim()),s=$('ks').value,kh={am:h,tang:x=>-h(x),truoc:x=>-x.truoc,nay:x=>-(x.nay||0)}[s],mo=[...$('kn').querySelectorAll('details[open]')].map(e=>e.dataset.g);
+  const l=D.ss.ds.map(x=>({...x,l:(t?x.sku.filter(y=>flat(y.n+' '+y.c).includes(t)):x.sku).slice().sort((y,z)=>kh(y)-kh(z)||z.truoc-y.truoc)})).filter(x=>x.l.length).sort((x,y)=>(x.nay==null)-(y.nay==null)||kh(x)-kh(y)||y.truoc-x.truoc);
+  $('kn').innerHTML=l.map((x,i)=>{const co=x.nay!=null,am=x.sku.filter(y=>h(y)<0).length,ta=x.sku.filter(y=>h(y)>0).length;return `<details data-i="${i}" data-g="${esc(x.g)}"><summary><b>${esc(x.g)}</b><span class="${co?cls(h(x)):''}">${co?dau(h(x),k):k(x.truoc)}</span><small>${co?`${A} ${k(x.truoc)} → ${B} ${k(x.nay)} (${tl(x.nay,x.truoc)}) · ${nf(am)} SKU giảm, ${nf(ta)} SKU tăng · so ngày ${khoang(x.ngay)}`:`Mới có ${A}, ngày ${khoang(x.ngay_truoc)} · ${nf(x.sku.length)} SKU`}</small></summary><div></div></details>`}).join('')||'<p>Không có SKU nào khớp.</p>';
+  for(const e of $('kn').querySelectorAll('details')){const x=l[e.dataset.i],co=x.nay!=null;let n=100;
+   const hang=y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.c)}</span><span class="code">SL ${sl(y.qt)}${co?' → '+sl(y.qn):''}</span></td><td>${k(y.truoc)}</td>`+(co?`<td>${k(y.nay)}</td><td class="${cls(h(y))}">${dau(h(y),k)}</td><td class="h">${tl(y.nay,y.truoc)}</td></tr>`:'</tr>');
+   const v=()=>{e.lastChild.innerHTML=bang(co?['SKU',A,B,'Chênh lệch','~%']:['SKU',A],x.l.slice(0,n).map(hang))+(x.l.length>n?`<button type="button" class="them">Xem thêm ${nf(x.l.length-n)} SKU</button>`:'');const b=e.lastChild.querySelector('.them');if(b)b.onclick=()=>{n=1e5;v()}};
+   const m=()=>{if(e.open&&!e.lastChild.innerHTML)v()};e.ontoggle=m;if(mo.includes(x.g)||t&&l.length<6){e.open=true;m()}}
+ };q.oninput=$('ks').oninput=ve;ve();
 }
 /* gtLuu: bản đã lưu; gtNhap: chữ chưa lưu xong, giữ qua mọi lần vẽ lại trang */
 let gtDb=null,gtMo=false,gtTin='Đang mở phần lưu…',gtSau=null;const gtLuu={},gtNhap={},gtBan={},gtHen={};
@@ -248,7 +269,7 @@ let taiVe=null,anh=null;
 (async()=>{try{taiVe=await window.claude?.use?.('downloads')}catch(e){}if($('ov').open)$('ovL').hidden=!taiVe||!anh})();
 async function chupAnh(b,M,duoi,ten){
  const chu=b.textContent;b.disabled=true;b.textContent='Đang chụp…';
- try{await document.fonts.ready;const an=[...$('main').querySelectorAll('.flt,.koanh')];let cv;for(const e of an)e.hidden=true;const os=gtO().map(e=>{const d=document.createElement('div');d.className='gtd';d.textContent=e.value;e.hidden=true;e.after(d);return[e,d]});try{cv=veAnh(M)}finally{for(const e of an)e.hidden=false;for(const[e,d]of os){d.remove();e.hidden=false}}anh=await new Promise((k,l)=>cv.toBlob(z=>z?k(z):l(Error('toBlob')),'image/png'));
+ try{await document.fonts.ready;const an=[...$('main').querySelectorAll('.flt,.koanh,.them')];let cv;for(const e of an)e.hidden=true;const os=gtO().map(e=>{const d=document.createElement('div');d.className='gtd';d.textContent=e.value;e.hidden=true;e.after(d);return[e,d]});try{cv=veAnh(M)}finally{for(const e of an)e.hidden=false;for(const[e,d]of os){d.remove();e.hidden=false}}anh=await new Promise((k,l)=>cv.toBlob(z=>z?k(z):l(Error('toBlob')),'image/png'));
   anh.ten=`BaoCao_${D.st}_${duoi}_${D.luc.slice(0,16).replace(/[-:]/g,'').replace('T','_')}.png`;
   $('ovI').src=cv.toDataURL('image/png');$('ovI').alt='Ảnh '+ten;$('ovL').hidden=!taiVe;
   $('ovN').textContent=(taiVe?'Bấm Lưu ảnh để tải về máy. ':'')+'Trên điện thoại, nhấn giữ vào ảnh rồi chọn lưu. Trên máy tính, bấm chuột phải để lưu.';$('ov').showModal();
@@ -265,7 +286,7 @@ addEventListener('hashchange',()=>D&&mo());
 const hien=(j,giu)=>{
  if(giu&&document.activeElement?.closest?.('.gt')){gtSau=()=>hien(j,giu);return}/* đang gõ thì chờ gõ xong mới vẽ lại */
  const y=scrollY,o={},ds=giu?[...$('main').querySelectorAll('details[open]>summary>b')].map(b=>b.textContent):[];
- if(giu)for(const i of['q','g','s'])if($(i))o[i]=$(i).value;
+ if(giu)for(const i of['q','g','s','kq','ks'])if($(i))o[i]=$(i).value;
  D=j;$('st').textContent=j.st;$('luc').textContent=`${j.ten} · Cập nhật ${gio(j.luc)}`;$('chup').hidden=$('moi').hidden=false;
  $('ft').innerHTML=(j.loi.length?`<p><b>Cần xem lại:</b> ${j.loi.map(esc).join('; ')}</p>`:'')+`<details><summary>Các file đã dùng (${j.nguon.length})</summary>${j.nguon.map(n=>`<div>${esc(n.loai)}: ${esc(n.ten)}${n.luc?' · đưa lên '+gio(n.luc):''}</div>`).join('')}</details>`;
  mo();
@@ -296,7 +317,7 @@ async function kiem(bam){
   if(bam){tt('Đang xem Drive có file mới không…');if(Object.keys(thu).length)kho=null;thu={}}
   const co=new Set(kho?kho.tep:tep0),moi=(await lietKe()).filter(f=>!co.has(khoa(f))&&(thu[khoa(f)]||0)<3);
   if(moi.length||bam||moc(Tinh.gioVN(Date.now()))!==moc(D.luc)){
-   if(!kho){const r=await fetch('kho.json');if(!r.ok)throw Error('kho.json');kho=await r.json()}
+   if(!kho){const r=await fetch('kho.json');if(!r.ok)throw Error('kho.json');kho=Tinh.moKho(await r.json())}
    if(moi.length&&!window.XLSX)await nap('xlsx.mini.min.js');
    const xong=[],sai=[];let i=0;
    for(const f of moi){tt(`Có ${moi.length} file mới, đang đọc ${++i}/${moi.length}…`);let b;
