@@ -50,6 +50,8 @@ summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
 .code{display:block;color:var(--mute);font-size:13px}
 .empty{background:var(--soft);border-radius:10px;padding:22px;margin-top:24px;max-width:760px}.empty h2{margin-top:0}
+[hidden]{display:none!important}.gth{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px}
+#chupGt{font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 14px;margin-bottom:10px;border:0;border-radius:8px;background:#00703a;color:#fff;cursor:pointer}#chupGt:disabled{opacity:.7}
 table.gt{table-layout:fixed}.gt th{text-align:left}.gt th:first-child{width:28%}.gt td{text-align:left;white-space:normal;vertical-align:top;overflow-wrap:break-word}.gt td span{display:block;font-size:13px}
 .gt textarea{display:block;width:100%;min-height:60px;padding:8px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:8px;resize:none;overflow:hidden}.gt textarea[hidden]{display:none}.gt textarea:focus-visible{outline-offset:0}.gtd{white-space:pre-wrap;font-size:15px;line-height:1.4}
 footer{overflow-wrap:anywhere;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
@@ -125,8 +127,8 @@ function giaiTrinh(r){
  const G=D.gt;if(!G||!G.ds.length)return'';const h=x=>x.nay-x.truoc,A='T'+r.truoc,B='T'+r.thang,so=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:1}),co=G.ds.filter(x=>x.so_am);
  const o=(x,f,t)=>`<td><textarea data-id="${gtId(x.g)}" data-f="${f}" rows="2" aria-label="${t} ngành ${esc(x.g)}" ${gtMo?'':'readonly'}>\n${esc(gtLay(gtId(x.g),f))}</textarea></td>`;
  setTimeout(gtCao);
- return `<h2>Giải trình ngành âm doanh thu</h2><p class="sub">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}. Bấm vào ô để viết, chữ tự lưu.</p>
- <table class="gt"><thead><tr><th>Ngành hàng âm</th><th>Nguyên nhân</th><th>Hành động</th></tr></thead><tbody>${G.ds.map(x=>`<tr><td><b>${esc(x.g)}</b><span class="dn">▼ ${h(x)>-5e4?tien(-h(x)):tr(-h(x))+' triệu'}</span><span class="dn">${tl(x.nay,x.truoc)}</span></td>${o(x,'nn','Nguyên nhân')}${o(x,'hd','Hành động')}</tr>`).join('')}</tbody></table><p id="gtT" class="sub" role="status" style="margin:8px 0 0">${esc(gtTin)}</p>`+
+ return `<section id="gtP"><div class="gth"><h2>Giải trình ngành âm doanh thu</h2><button type="button" id="chupGt" class="koanh">Chụp ảnh giải trình</button></div><p class="sub">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}.<span class="koanh"> Bấm vào ô để viết, chữ tự lưu.</span></p>
+ <table class="gt"><thead><tr><th>Ngành hàng âm</th><th>Nguyên nhân</th><th>Hành động</th></tr></thead><tbody>${G.ds.map(x=>`<tr><td><b>${esc(x.g)}</b><span class="dn">▼ ${h(x)>-5e4?tien(-h(x)):tr(-h(x))+' triệu'}</span><span class="dn">${tl(x.nay,x.truoc)}</span></td>${o(x,'nn','Nguyên nhân')}${o(x,'hd','Hành động')}</tr>`).join('')}</tbody></table><p id="gtT" class="sub koanh" role="status" style="margin:8px 0 0">${esc(gtTin)}</p></section>`+
  (co.length?`<h2>Sản phẩm âm doanh thu</h2><p class="sub">Nghìn đồng, so các ngày có file Doanh thu chi tiết ở cả hai tháng. Bấm vào ngành để xem.</p>`+co.map(x=>`<details><summary><b>${esc(x.g)}</b><span class="dn">${dau(x.tong_am,k)}</span><small>${nf(x.so_am)} sản phẩm âm · so ${x.sku_ngay.length} ngày: ${x.sku_ngay.join(', ')}${x.so_am>x.sku.length?` · hiện ${x.sku.length} sản phẩm giảm nhiều nhất`:''}</small></summary>`+
   bang(['Sản phẩm',A,B,'Chênh lệch','SL '+A,'SL '+B],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.nh)}</span></td><td>${k(y.truoc)}</td><td>${k(y.nay)}</td><td class="dn">${dau(h(y),k)}</td><td>${so(y.qt)}</td><td>${y.qn?so(y.qn):'không bán'}</td></tr>`))+'</details>').join(''):'');
 }
@@ -220,14 +222,14 @@ function mo(){
  $('main').innerHTML=t[2]();
 }
 /* Vẽ tab đang xem ra ảnh: đọc vị trí từng khối và từng chữ trên trang rồi vẽ lại lên canvas */
-function veAnh(){
- const M=$('main'),R=M.getBoundingClientRect(),W=Math.ceil(R.width),H0=104,H=Math.ceil(R.height)+H0,g=getComputedStyle;
+function veAnh(M){
+ const R=M.getBoundingClientRect(),le=M.id==='main'?0:16,W=Math.ceil(R.width)+2*le,H0=104,H=Math.ceil(R.height)+H0+le,g=getComputedStyle;
  const S=Math.min(3,Math.sqrt(16e6/(W*H)),16000/H),cv=document.createElement('canvas');cv.width=Math.floor(W*S);cv.height=Math.floor(H*S);
  const x=cv.getContext('2d'),trongSuot=c=>c==='transparent'||/, 0\)$|\/ 0\)$/.test(c),F="'Be Vietnam Pro',system-ui,sans-serif";
  x.scale(S,S);x.fillStyle=g(document.body).backgroundColor;x.fillRect(0,0,W,H);
  x.fillStyle='#00703a';x.fillRect(0,0,W,92);x.fillStyle='#fff';
  x.font='700 20px '+F;x.fillText('Báo cáo cửa hàng '+D.st,16,30);x.font='600 15px '+F;x.fillText(tab()[1],16,54);x.font='400 13px '+F;x.fillText($('luc').textContent,16,76,W-32);
- const an=e=>{const d=e.closest('details:not([open])');return d&&!e.closest('summary')},X=v=>v-R.left,Y=v=>v-R.top+H0;
+ const an=e=>{const d=e.closest('details:not([open])');return d&&!e.closest('summary')},X=v=>v-R.left+le,Y=v=>v-R.top+H0;
  for(const e of M.querySelectorAll('*')){
   const r=e.getBoundingClientRect();if(!r.width||!r.height||an(e))continue;const c=g(e);
   if(!trongSuot(c.backgroundColor)){x.fillStyle=c.backgroundColor;x.beginPath();x.roundRect(X(r.left),Y(r.top),r.width,r.height,['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>Math.min(parseFloat(c['border'+k+'Radius'])||0,r.width/2,r.height/2)));x.fill()}
@@ -244,15 +246,17 @@ function veAnh(){
 }
 let taiVe=null,anh=null;
 (async()=>{try{taiVe=await window.claude?.use?.('downloads')}catch(e){}if($('ov').open)$('ovL').hidden=!taiVe||!anh})();
-$('chup').onclick=async()=>{
- const b=$('chup');b.disabled=true;b.textContent='Đang chụp…';
- try{await document.fonts.ready;const fl=$('main').querySelector('.flt');let cv;if(fl)fl.hidden=true;const os=gtO().map(e=>{const d=document.createElement('div');d.className='gtd';d.textContent=e.value;e.hidden=true;e.after(d);return[e,d]});try{cv=veAnh()}finally{if(fl)fl.hidden=false;for(const[e,d]of os){d.remove();e.hidden=false}}anh=await new Promise((k,l)=>cv.toBlob(z=>z?k(z):l(Error('toBlob')),'image/png'));
-  anh.ten=`BaoCao_${D.st}_${tab()[0]}_${D.luc.slice(0,16).replace(/[-:]/g,'').replace('T','_')}.png`;
-  $('ovI').src=cv.toDataURL('image/png');$('ovI').alt='Ảnh tab '+tab()[1];$('ovL').hidden=!taiVe;
+async function chupAnh(b,M,duoi,ten){
+ const chu=b.textContent;b.disabled=true;b.textContent='Đang chụp…';
+ try{await document.fonts.ready;const an=[...$('main').querySelectorAll('.flt,.koanh')];let cv;for(const e of an)e.hidden=true;const os=gtO().map(e=>{const d=document.createElement('div');d.className='gtd';d.textContent=e.value;e.hidden=true;e.after(d);return[e,d]});try{cv=veAnh(M)}finally{for(const e of an)e.hidden=false;for(const[e,d]of os){d.remove();e.hidden=false}}anh=await new Promise((k,l)=>cv.toBlob(z=>z?k(z):l(Error('toBlob')),'image/png'));
+  anh.ten=`BaoCao_${D.st}_${duoi}_${D.luc.slice(0,16).replace(/[-:]/g,'').replace('T','_')}.png`;
+  $('ovI').src=cv.toDataURL('image/png');$('ovI').alt='Ảnh '+ten;$('ovL').hidden=!taiVe;
   $('ovN').textContent=(taiVe?'Bấm Lưu ảnh để tải về máy. ':'')+'Trên điện thoại, nhấn giữ vào ảnh rồi chọn lưu. Trên máy tính, bấm chuột phải để lưu.';$('ov').showModal();
- }catch(e){console.error(e);b.textContent='Chưa chụp được';b.disabled=false;setTimeout(()=>b.textContent='Chụp ảnh',2500);return}
- b.disabled=false;b.textContent='Chụp ảnh';
-};
+ }catch(e){console.error(e);b.textContent='Chưa chụp được';b.disabled=false;setTimeout(()=>b.textContent=chu,2500);return}
+ b.disabled=false;b.textContent=chu;
+}
+$('chup').onclick=()=>chupAnh($('chup'),$('main'),tab()[0],'tab '+tab()[1]);
+$('main').addEventListener('click',e=>{const b=e.target.closest('#chupGt');if(b)chupAnh(b,$('gtP'),'giai-trinh','phần giải trình')});
 $('ovL').onclick=async()=>{try{await taiVe.save({filename:anh.ten,data:anh});$('ovN').textContent='Đã lưu '+anh.ten}catch(e){$('ovN').textContent=e?.code==='declined'?'Bạn đã hủy lưu ảnh.':'Máy này chưa cho tải về. Hãy nhấn giữ vào ảnh để lưu.'}};
 $('ovX').onclick=()=>$('ov').close();
 $('nav').innerHTML=TAB.map(t=>`<button role="tab" type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
