@@ -163,15 +163,10 @@ function quyFmcg(cs, R, K) {
   return {den, den_r: lonNhat(R, r => r.d), he_so: cs.he_so_mat, co_kk: K.length > 0, thieu_nhom: R.some(r => !r.nh), trach_nhiem: tong(h, x => Math.max(0, -x.con)), hai: h};
 }
 
-// Các ngành giảm so tháng trước (cùng ngày): giảm ở tuần nào, ngày nào, sản phẩm nào
-function giaiTrinh(ng, R, C, S) {
-  const m1 = ng.den.slice(0, 7), m0 = thangTruoc(ng.den).slice(0, 7), ngayCua = m => new Set(R.filter(r => r.d.startsWith(m)).map(r => r.d.slice(8))), nb = ngayCua(m0);
-  const chung = [...ngayCua(m1)].filter(d => nb.has(d) && !(ng.do_dang && d === ng.den.slice(8))).sort();
-  const cap = chung.map(d => [S.get(`${m1}-${d}`)?.b, S.get(`${m0}-${d}`)?.b]).filter(x => x[0] && x[1]);
-  const ds = ng.ds.filter(x => x.truoc_so && x.nay_so < x.truoc_so).map(x => {
-    const theo = m => new Map(chung.map(d => [d, tong(R.filter(r => r.g === x.g && r.d === `${m}-${d}`), r => r.v)])), n = theo(m1), t = theo(m0);
-    const tuan = [[1, 7], [8, 14], [15, 21], [22, 31]].map(([a, b]) => chung.filter(d => a <= +d && +d <= b)).filter(l => l.length).map(l => ({tu: l[0], den: l.at(-1), nay: tong(l, d => n.get(d)), truoc: tong(l, d => t.get(d))}));
-    const lech = y => y.truoc - y.nay, ngay = giamDan(chung.map(d => ({d, nay: n.get(d), truoc: t.get(d)})).filter(y => y.nay < y.truoc), lech);
+// Các ngành giảm so tháng trước (cùng ngày), kèm sản phẩm giảm khi có chi tiết SKU của cả hai tháng
+function giaiTrinh(ng, C) {
+  const m1 = ng.den.slice(0, 7), m0 = thangTruoc(ng.den).slice(0, 7), lech = y => y.truoc - y.nay;
+  return {ds: giamDan(ng.ds.filter(x => x.truoc_so && x.nay_so < x.truoc_so).map(x => {
     const dong = C.filter(r => r.g === x.g), dd = new Set(dong.filter(r => r.dd).map(r => r.d)), co = m => new Set(dong.filter(r => r.d.startsWith(m) && !dd.has(r.d)).map(r => r.d.slice(8)));
     const c0 = co(m0), cs = new Set([...co(m1)].filter(d => c0.has(d))), sku = new Map();
     for (const r of dong) {
@@ -180,9 +175,8 @@ function giaiTrinh(ng, R, C, S) {
       const y = sku.get(r.c); y[nay ? 'nay' : 'truoc'] += r.v; y[nay ? 'qn' : 'qt'] += r.q;
     }
     const am = giamDan([...sku.values()].filter(y => y.nay < y.truoc), lech);
-    return {g: x.g, nay: x.nay_so, truoc: x.truoc_so, giam: ngay.length, so_ngay: chung.length, tuan, ngay: ngay.slice(0, 5), sku_ngay: [...cs].sort(), so_am: am.length, tong_am: tong(am, y => y.nay - y.truoc), sku: am.slice(0, 50)};
-  });
-  return {bill: cap.length ? {nay: tong(cap, x => x[0]), truoc: tong(cap, x => x[1])} : null, ds: giamDan(ds, x => x.truoc - x.nay)};
+    return {g: x.g, nay: x.nay_so, truoc: x.truoc_so, sku_ngay: [...cs].sort(), so_am: am.length, tong_am: tong(am, y => y.nay - y.truoc), sku: am.slice(0, 50)};
+  }), lech)};
 }
 
 // Ngày này đã bán trọn trong file chưa: xét giờ đưa file, không xét giờ đang xem
@@ -244,7 +238,7 @@ function tongHop(o, bayGio) {
   }
   if (cua.F.length) { const t = lonNhat(cua.F, r => r.d); ra.fresh = {thang: +t.slice(5, 7), ds: cua.F.filter(r => r.d === t).map(({g, dt, gv, ln}) => ({g, dt, gv, ln}))} }
 
-  if (R.length) ra.gt = giaiTrinh(ra.ng, R, C, S);
+  if (R.length) ra.gt = giaiTrinh(ra.ng, C);
 
   // Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
   ra.cuoi_ngay = gio >= GIO_CUOI_NGAY;

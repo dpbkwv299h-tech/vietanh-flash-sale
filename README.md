@@ -27,7 +27,7 @@ Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư m
 |---|---|
 | Doanh thu realtime | Doanh thu theo siêu thị |
 | Theo ngành hàng | Doanh thu theo ngành hàng (tháng này và tháng trước) |
-| Giải trình ngành âm (trong tab Theo ngành hàng) | Doanh thu theo ngành hàng của hai tháng; bảng sản phẩm âm cần Doanh thu chi tiết của cùng những ngày đó ở cả hai tháng |
+| Giải trình ngành âm (trong tab Theo ngành hàng) | Doanh thu theo ngành hàng của hai tháng. Nguyên nhân và hành động do người dùng viết trên trang, lưu trong kho `db` của artifact (`giaitrinh/<tháng>_<ngành>`). Bảng sản phẩm âm cần Doanh thu chi tiết của cùng những ngày đó ở cả hai tháng |
 | Doanh thu / giá vốn SKU | Doanh thu chi tiết hoặc theo model; giá vốn lấy từ cột `Tổng giá vốn` hoặc file Kết quả bán Fresh |
 | Hủy hàng + MMKK | Hủy hàng, Kiểm kê chi tiết |
 | MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |

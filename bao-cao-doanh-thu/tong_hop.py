@@ -338,22 +338,12 @@ def quy_fmcg(cs, R, K):
                 trach_nhiem=sum(max(0, -h["con"]) for h in hai), hai=hai)  # hai nhóm không cấn trừ cho nhau
 
 
-def giai_trinh(ng, a, b, chung, C, S):
-    """Các ngành giảm so tháng trước (cùng ngày): giảm ở tuần nào, ngày nào, sản phẩm nào."""
-    nam_thang = [max(r["d"] for r in x)[:7] if x else "" for x in (a, b)]
-    bill = [[S.get(f"{t}-{d}", {}).get("b") for d in sorted(chung)] for t in nam_thang]
-    cap = [(x, y) for x, y in zip(*bill) if x and y]
-    ra = dict(bill=dict(nay=sum(x for x, _ in cap), truoc=sum(y for _, y in cap)) if cap else None, ds=[])
+def giai_trinh(ng, a, b, C):
+    """Các ngành giảm so tháng trước (cùng ngày), kèm sản phẩm giảm khi có chi tiết SKU của cả hai tháng."""
+    nam_thang, ra = [max(r["d"] for r in x)[:7] if x else "" for x in (a, b)], []
     for x in ng["ds"]:
         if not x["truoc_so"] or x["nay_so"] >= x["truoc_so"]:
             continue
-        n, t = ({d: sum(r["v"] for r in ds if r["g"] == x["g"] and r["d"][8:] == d) for d in sorted(chung)} for ds in (a, b))
-        tuan = []
-        for tu, den in ((1, 7), (8, 14), (15, 21), (22, 31)):
-            ds = [d for d in n if tu <= int(d) <= den]
-            if ds:
-                tuan.append(dict(tu=ds[0], den=ds[-1], nay=sum(n[d] for d in ds), truoc=sum(t[d] for d in ds)))
-        ngay = sorted((dict(d=d, nay=n[d], truoc=t[d]) for d in n if n[d] < t[d]), key=lambda y: y["nay"] - y["truoc"])
         dong = [r for r in C if r["g"] == x["g"]]
         do = {r["d"] for r in dong if r.get("dd")}
         co = [{r["d"][8:] for r in dong if r["d"][:7] == m and r["d"] not in do} for m in nam_thang]
@@ -365,10 +355,9 @@ def giai_trinh(ng, a, b, chung, C, S):
                 y["nay" if k else "truoc"] += r["v"]
                 y["qn" if k else "qt"] += r["q"]
         am = sorted((y for y in sku.values() if y["nay"] < y["truoc"]), key=lambda y: y["nay"] - y["truoc"])
-        ra["ds"].append(dict(g=x["g"], nay=x["nay_so"], truoc=x["truoc_so"], giam=len(ngay), so_ngay=len(n), tuan=tuan, ngay=ngay[:5],
-                             sku_ngay=sorted(cs), so_am=len(am), tong_am=sum(y["nay"] - y["truoc"] for y in am), sku=am[:50]))
-    ra["ds"].sort(key=lambda x: x["nay"] - x["truoc"])
-    return ra
+        ra.append(dict(g=x["g"], nay=x["nay_so"], truoc=x["truoc_so"], sku_ngay=sorted(cs), so_am=len(am),
+                       tong_am=sum(y["nay"] - y["truoc"] for y in am), sku=am[:50]))
+    return dict(ds=sorted(ra, key=lambda x: x["nay"] - x["truoc"]))
 
 
 def do_dang(nguon, loai, ngay, bay_gio):
@@ -468,7 +457,7 @@ def tong_hop(kho, luot, ten, st, bay_gio, nguon=()):
         ra["fresh"] = dict(thang=int(t[5:7]), ds=[dict(g=r["g"], dt=r["dt"], gv=r["gv"], ln=r["ln"]) for r in cua["F"] if r["d"] == t])
 
     if R:
-        ra["gt"] = giai_trinh(ra["ng"], a, b, chung, C, S)
+        ra["gt"] = giai_trinh(ra["ng"], a, b, C)
 
     # Tab 4, 5: số hôm nay chỉ tính từ lượt cuối ngày
     han = nay if bay_gio.hour >= GIO_CUOI_NGAY else (bay_gio.date() - timedelta(1)).isoformat()
