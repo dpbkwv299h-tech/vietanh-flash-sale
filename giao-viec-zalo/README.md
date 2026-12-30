@@ -4,13 +4,14 @@ App riêng, không dùng chung máy chủ hay dữ liệu với trang Flash Sale
 
 ## Đưa lên Railway
 
-1. Tạo dự án mới, thêm PostgreSQL, thêm dịch vụ từ kho GitHub này với **Root Directory** là `giao-viec-zalo`.
+1. Tạo dự án mới, thêm PostgreSQL, thêm dịch vụ từ kho GitHub này với **Root Directory** là `giao-viec-zalo`, Healthcheck Path `/health`. Railway đã bỏ `railway.json`, nên các mục này đặt trong Settings của dịch vụ.
 2. Đặt biến cho dịch vụ:
 
 | Biến | Giá trị |
 |---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `SETUP_KEY` | Chuỗi ngẫu nhiên từ 12 ký tự. Dùng để tạo quản lý đầu tiên và vào lại khi mất liên kết. Đổi chuỗi này thì phải khởi động lại app |
+| `PORT` | `3000`, trùng cổng của tên miền |
 | `ZALO_BOT_TOKEN` | Mã bot do Zalo cấp. Để trống thì web vẫn chạy, chỉ chưa có Zalo |
 
 3. Tạo tên miền công khai rồi triển khai lại. App tự tạo bảng và tự đăng ký webhook với Zalo.
