@@ -34,7 +34,7 @@ Biến không bắt buộc: `APP_URL` (khi dùng tên miền riêng), `ZALO_BOT_
 - Nhắc trước hạn 2 giờ, nhắc khi trễ, tổng hợp lúc 8 giờ sáng. Không nhắc hạn từ 21 giờ đến 6 giờ.
 - Gửi vào nhóm hỏng thì app nhắn riêng cho người liên quan.
 - Quản lý xem tổng hợp ở trang **Hình ảnh**, tải từng ảnh hoặc tệp ZIP tối đa 300 ảnh. Nhân viên không tải được từ trang này.
-- **Ảnh tự xóa 48 giờ sau khi nộp**, kể cả khi việc chưa duyệt. App chỉ giữ dấu vân (đường nét 30x30, giờ gửi) để nhận ra ảnh cũ. Tin 8 giờ sáng nêu việc chờ duyệt có ảnh sắp xóa.
+- **Ảnh tự xóa 48 giờ sau khi nộp.** Việc chờ duyệt thì giữ đến khi duyệt hoặc trả lại; lúc đó nếu đã quá 48 giờ, ảnh bị xóa trong vòng 10 phút. App chỉ giữ dấu vân (đường nét 30x30, giờ gửi) để nhận ra ảnh cũ.
 - **Cảnh báo ảnh cũ**: ảnh trùng hoặc rất giống ảnh đã gửi ở việc khác hay lần nộp trước, hoặc giờ chụp trong ảnh trước lúc giao việc quá một giờ. Chỉ cảnh báo, không chặn. Không nhận ra ảnh cắt nhiều, hoặc ảnh cũ chưa từng gửi qua app mà không còn giờ chụp (thường gặp ở ảnh gửi qua Zalo).
 - Ảnh nằm trong PostgreSQL và không tự xóa.
 

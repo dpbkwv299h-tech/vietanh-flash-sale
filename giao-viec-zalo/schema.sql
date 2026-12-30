@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS viec_lap (
 ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_id INTEGER REFERENCES viec_lap(id);
 ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_ngay DATE;
 CREATE UNIQUE INDEX IF NOT EXISTS viec_lap_ngay ON viec(lap_id, lap_ngay);
--- Ảnh tự xóa 48 giờ sau khi nộp: chỉ bỏ du_lieu, giữ dòng này và dấu vân để nhận ra ảnh cũ gửi lại.
+-- Ảnh tự xóa 48 giờ sau khi nộp (việc chờ duyệt thì giữ đến khi duyệt): chỉ bỏ du_lieu, giữ dòng này và dấu vân để nhận ra ảnh cũ gửi lại.
 -- Ảnh có trước khi thêm tính năng này được tính 48 giờ từ lúc nâng cấp.
 ALTER TABLE anh ALTER COLUMN du_lieu DROP NOT NULL;
 ALTER TABLE anh ADD COLUMN IF NOT EXISTS xoa_luc TIMESTAMPTZ NOT NULL DEFAULT now()+interval '48 hours';

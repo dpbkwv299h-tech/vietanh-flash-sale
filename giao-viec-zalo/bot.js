@@ -191,9 +191,9 @@ export async function nhacHan(nay = new Date()) {
     if (gio < 8 || gio >= 12) return;
     const moi = await c.query("INSERT INTO cau_hinh VALUES('ban_tin',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1 WHERE cau_hinh.gia_tri<>$1", [homNay]);
     if (!moi.rowCount) return;
-    const ds = (await c.query("SELECT v.*, n.ten AS nguoi, v.trang_thai=2 AND EXISTS(SELECT 1 FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong AND a.du_lieu IS NOT NULL AND a.xoa_luc<$1::timestamptz+interval '25 hours') AS sap_xoa FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han", [nay])).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
+    const ds = (await c.query("SELECT v.*, n.ten AS nguoi FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han")).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
     const muc = (t, l) => l.length ? `\n${t} (${l.length}):\n` + l.slice(0, 10).map(v => `#${v.id} ${v.ten.slice(0, 60)}, ${v.nguoi}`).join("\n") + (l.length > 10 ? `\nvà ${l.length - 10} việc khác` : "") : "";
-    const noi = muc("Trễ hạn", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hạn hôm nay", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ duyệt, ảnh sắp tự xóa", ds.filter(v => v.sap_xoa)) + muc("Chờ duyệt", ds.filter(v => v.trang_thai === 2 && !v.sap_xoa));
+    const noi = muc("Trễ hạn", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hạn hôm nay", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ duyệt", ds.filter(v => v.trang_thai === 2));
     if (noi) await V.bao(c, "Việc sáng nay" + noi, await V.quanLy(c));
   });
 }

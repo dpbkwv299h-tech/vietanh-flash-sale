@@ -178,9 +178,9 @@ test("toàn bộ luồng", async t => {
     // Quá 48 giờ: ảnh mất, dấu vân còn
     const K = await import("../kho-anh.js"), gio = +(await V.pool.query("SELECT min(extract(epoch FROM xoa_luc-now()))/3600 AS g FROM anh WHERE viec_id=$1", [a])).rows[0].g; assert.ok(gio > 47.9 && gio <= 48);
     const con0 = +(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count; assert.equal(await K.xoaCu(), 0, "chưa đủ 48 giờ thì giữ");
-    await V.pool.query("UPDATE anh SET xoa_luc=now()-interval '1 second' WHERE viec_id=$1", [a]); assert.equal(await K.xoaCu(), 2); assert.equal(+(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count, con0 - 2);
+    await V.pool.query("UPDATE anh SET xoa_luc=now()-interval '1 second' WHERE viec_id=$1", [a]); assert.equal(await K.xoaCu(), 0, "chờ duyệt thì giữ");
+    assert.equal((await goi(ql, "POST", `/viec/${a}/duyet`)).s, 200); assert.equal(await K.xoaCu(), 2, "duyệt xong mới xóa"); assert.equal(+(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count, con0 - 2);
     const ct = (await goi(ql, "GET", "/viec/" + a)).j; assert.ok(ct.anh.every(x => !x.con)); assert.equal((await goi(ql, "GET", "/anh/" + ct.anh[0].id)).s, 410); assert.equal((await goi(ql, "GET", "/anh?viec=" + a)).j.tong, 0);
-    assert.equal((await goi(ql, "POST", `/viec/${a}/duyet`)).s, 200);
     // Gửi lại bản nén của ảnh đã xóa
     const b = await giao("Dùng lại"), n = tin.length, r = (await p(b, await sharp(g).resize(500).jpeg({ quality: 60 }).toBuffer())).j; assert.match(r.nghi, new RegExp(`rất giống ảnh Hoa gửi ở việc #${a}`));
     assert.equal((await p(b, await veAnh(102))).j.nghi, undefined); await goi(hoa.ck, "POST", `/viec/${b}/nop`);

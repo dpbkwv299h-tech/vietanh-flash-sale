@@ -90,6 +90,7 @@ function veNguoi() {
     D.nguoi.map(n => `<div class="ng">${av(n.id, "to")}<div><b>${esc(n.ten)}</b><span class="mut">${n.vai === "quan_ly" ? "Quản lý" : "Nhân viên"}, ${!n.hoat_dong ? "đang khóa" : !n.zalo ? "chưa ghép Zalo" : n.nhan_rieng ? "đã ghép Zalo" : "đã ghép, chưa nhắn riêng cho bot"}</span></div>${n.hoat_dong ? `<button data-lk="${n.id}">Liên kết đăng nhập</button>` : ""}<button data-sn="${n.id}">Sửa</button></div>`).join("");
 }
 
+const xoaKhi = (a, cho) => !cho ? `Ảnh tự xóa lúc ${fmt(a.xoa_luc)}.` : new Date(a.xoa_luc) > Date.now() ? "Ảnh được giữ đến khi duyệt xong." : "Ảnh đã quá 48 giờ nên sẽ tự xóa ngay sau khi duyệt. Hãy tải về trước nếu cần giữ.";
 const khungNghi = (l, cua) => l.length ? `<div class="canh">${ico("canh")}<div><b>${l.length} ảnh có thể là ảnh cũ</b>${l.map(a => `<p>Ảnh ${esc(a.nghi.ly_do)}.${a.con ? ` <a href="/api/anh/${a.id}" target="_blank" rel="noopener">Ảnh này</a>` : ""}${a.nghi.cu ? ` <a href="/api/anh/${a.nghi.cu}" target="_blank" rel="noopener">Ảnh cũ</a>` : ""}</p>`).join("")}${cua ? "<p>Nếu chọn nhầm, bạn xóa ảnh đó và chụp ảnh mới.</p>" : ""}</div></div>` : "";
 async function chiTiet(id) {
   const t = viec(id); if (!t) return noi(`Không thấy việc #${id}.`);
@@ -102,7 +103,7 @@ async function chiTiet(id) {
   <dl class="tin"><dt>Trạng thái</dt><dd>${nhan(t.trang_thai)}</dd><dt>Người làm</dt><dd class="ai">${av(t.nguoi_id)}${esc(ten(t.nguoi_id))}</dd><dt>Hạn</dt><dd>${fmt(t.han)} ${tre(t) ? hanGon(t) : ""}</dd>${cua && !t.buoc.length ? "" : `<dt>Tiến độ</dt><dd><span class="track"><i style="width:${t.tien_do}%"></i></span>${t.tien_do}%</dd>`}</dl>
   ${t.buoc.length ? "<h3>Các bước</h3>" : ""}${t.buoc.map((b, i) => `<label class="check"><input type="checkbox" data-k="${i}" ${b.d ? "checked" : ""} ${cua ? "" : "disabled"}>${esc(b.n)}</label>`).join("")}
   ${cua && !t.buoc.length ? `<label for="rg">Tiến độ <output id="ro">${t.tien_do}%</output></label><input type="range" id="rg" min="0" max="100" step="5" value="${t.tien_do}">` : ""}
-  ${anh.length ? `<h3>Ảnh báo cáo</h3>${khungNghi(nghi, cua)}${luoi(anh, cua)}${het(anh)}${con.length && t.trang_thai > 1 ? `<p class="mut">Ảnh tự xóa lúc ${fmt(con[0].xoa_luc)}.</p>` : ""}${QL() && con.length && t.trang_thai > 1 ? `<button data-tv="${con.map(a => a.id).join()}">${ico("tai")}Tải ${con.length} ảnh về</button>` : ""}` : ""}
+  ${anh.length ? `<h3>Ảnh báo cáo</h3>${khungNghi(nghi, cua)}${luoi(anh, cua)}${het(anh)}${con.length && t.trang_thai > 1 ? `<p class="mut">${xoaKhi(con[0], t.trang_thai === 2)}</p>` : ""}${QL() && con.length && t.trang_thai > 1 ? `<button data-tv="${con.map(a => a.id).join()}">${ico("tai")}Tải ${con.length} ảnh về</button>` : ""}` : ""}
   ${cua ? `<label class="them"><input type="file" id="fa" accept="image/*" multiple>${ico("anh")}<span id="fat">${con.length ? "Thêm ảnh" : "Chụp hoặc chọn ảnh báo cáo"}</span></label>${con.length ? "" : '<p class="mut" style="margin:6px 0 0;font-size:14px">Cần ít nhất một ảnh mới báo xong được.</p>'}` : ""}
   <p id="dloi" class="loi" role="alert"></p>
   <div class="acts">${cua ? `${t.trang_thai ? "" : '<button data-a="nhan">Nhận việc</button>'}${t.buoc.length ? "" : '<button data-a="tien-do">Lưu tiến độ</button>'}<button class="main" data-a="nop" ${con.length ? "" : "disabled"}>Báo xong</button>` : ""}${QL() && t.trang_thai === 2 ? '<button class="main" data-a="duyet">Duyệt</button><button data-a="tra">Trả lại</button>' : ""}${QL() && t.trang_thai < 2 ? '<button data-a="nhac">Nhắc qua Zalo</button><button data-a="sua">Sửa</button><button class="nguy" data-a="huy">Hủy việc</button>' : ""}</div>
@@ -234,7 +235,7 @@ async function napAnh(them = false) {
 function veAnh() {
   const l = locAnh();
   $("gk").innerHTML = KHOANG.map(([c, f], i) => { const [a, z] = f(); return `<button data-gk="${i}" aria-pressed="${a === l.tu && z === l.den}">${c}</button>`; }).join("");
-  $("gt").textContent = kho.tong ? `${kho.tong} ảnh từ ${kho.so_viec} việc. Ảnh tự xóa sau 48 giờ, hãy tải về ảnh cần giữ.` : "Ảnh nhân viên nộp, tự xóa sau 48 giờ";
+  $("gt").textContent = kho.tong ? `${kho.tong} ảnh từ ${kho.so_viec} việc. Ảnh tự xóa sau 48 giờ, riêng việc chờ duyệt được giữ đến khi duyệt.` : "Ảnh nhân viên nộp, tự xóa sau 48 giờ";
   $("gthem").hidden = kho.anh.length >= kho.tong;
   let ngay = "";
   $("gds").innerHTML = kho.anh.map((a, i) => {
@@ -254,7 +255,7 @@ function taiVe(ids) { if (ids.length === 1) { const a = document.createElement("
 function xemAnh(i) {
   const a = kho.anh[i]; if (!a) return; const co = $("dlg").open && document.activeElement?.dataset?.huong; dangMo = null;
   hopThoai(`<div class="dd"><span class="mut">Ảnh ${i + 1}/${kho.tong}</span><button data-a="dong" aria-label="Đóng">${ico("dong")}</button></div><img class="anhlon" src="/api/anh/${a.id}" alt="Ảnh báo cáo ${esc(a.viec)}">${khungNghi(a.nghi ? [{ ...a, con: false }] : [])}<div class="lat"><button data-ga="${i - 1}" data-huong="t" ${i ? "" : "disabled"} aria-label="Ảnh trước">${ico("trai")}</button><button class="main" data-tv="${a.id}">${ico("tai")}Tải ảnh này</button><button data-ga="${i + 1}" data-huong="p" ${kho.anh[i + 1] ? "" : "disabled"} aria-label="Ảnh sau">${ico("phai")}</button></div>
-  <h2 id="dh">${esc(a.viec)}</h2><dl class="tin"><dt>Người gửi</dt><dd class="ai">${av(a.nguoi_id)}${esc(a.nguoi)}</dd><dt>Gửi lúc</dt><dd>${fmt(a.luc)}</dd><dt>Tự xóa lúc</dt><dd>${fmt(a.xoa_luc)}</dd><dt>Trạng thái</dt><dd>${a.lan_cu ? "Ảnh của lần nộp trước, đã trả lại" : nhan(a.trang_thai)}</dd></dl>${viec(a.viec_id) ? `<button data-id="${a.viec_id}">Mở việc #${a.viec_id}</button>` : ""}`);
+  <h2 id="dh">${esc(a.viec)}</h2><dl class="tin"><dt>Người gửi</dt><dd class="ai">${av(a.nguoi_id)}${esc(a.nguoi)}</dd><dt>Gửi lúc</dt><dd>${fmt(a.luc)}</dd><dt>Lưu trữ</dt><dd>${xoaKhi(a, a.trang_thai === 2 && !a.lan_cu)}</dd><dt>Trạng thái</dt><dd>${a.lan_cu ? "Ảnh của lần nộp trước, đã trả lại" : nhan(a.trang_thai)}</dd></dl>${viec(a.viec_id) ? `<button data-id="${a.viec_id}">Mở việc #${a.viec_id}</button>` : ""}`);
   if (co) $("dlg").querySelector(`[data-huong="${co}"]:enabled`)?.focus();
 }
 document.addEventListener("change", e => {

@@ -43,8 +43,8 @@ export async function taiMotAnh(id, res) {
   res.set({ "Content-Type": a.loai, "Content-Disposition": `attachment; filename="${tenTep(a)}"`, "Cache-Control": "private, no-store" }).send(a.du_lieu);
 }
 
-// Xóa ảnh quá 48 giờ. PostgreSQL dùng lại chỗ trống cho ảnh mới nên dung lượng không tăng mãi.
-export const xoaCu = async () => { const r = await pool.query("UPDATE anh SET du_lieu=NULL WHERE du_lieu IS NOT NULL AND xoa_luc<=now()"); if (r.rowCount) console.log(`Đã tự xóa ${r.rowCount} ảnh quá 48 giờ`); return r.rowCount; };
+// Xóa ảnh quá 48 giờ, trừ ảnh của việc đang chờ duyệt. PostgreSQL dùng lại chỗ trống cho ảnh mới nên dung lượng không tăng mãi.
+export const xoaCu = async () => { const r = await pool.query("UPDATE anh a SET du_lieu=NULL FROM viec v WHERE v.id=a.viec_id AND a.du_lieu IS NOT NULL AND a.xoa_luc<=now() AND NOT (v.trang_thai=2 AND a.vong=v.vong AND NOT v.huy)"); if (r.rowCount) console.log(`Đã tự xóa ${r.rowCount} ảnh quá 48 giờ`); return r.rowCount; };
 // Ảnh có từ trước khi thêm tính năng quét: lấy dấu vân để sau này so được.
 export async function vanConThieu() {
   for (;;) {
