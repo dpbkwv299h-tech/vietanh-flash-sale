@@ -146,7 +146,7 @@ document.addEventListener("click", e => {
   if (s.ga) return xemAnh(+s.ga);
   if (s.tv) return taiVe(s.tv.split(","));
   if (b.id === "gthem") return thu(() => napAnh(true), b);
-  if (b.id === "gtai") return chon.size ? taiVe([...chon]) : guiZip(locAnh());
+  if (b.id === "gtai") return chon.size ? taiVe([...chon]) : thu(taiHet, b);
   if (s.id) return thu(() => chiTiet(+s.id), b);
   if (b.id === "add") { formViec(); $("ft").focus(); return; }
   if (b.id === "ra") return thu(async () => { await goi("POST", "/ra"); location.hash = ""; location.reload(); }, b);
@@ -251,7 +251,50 @@ function veNutTai() {
 function guiZip(o) {
   $("fzip").innerHTML = Object.entries(o).map(([k, v]) => `<input name="${k}" value="${esc(v)}">`).join(""); $("fzip").submit(); $("fzip").innerHTML = ""; noi("Đang chuẩn bị tệp ZIP, trình duyệt sẽ tự tải về");
 }
-function taiVe(ids) { if (ids.length === 1) { const a = document.createElement("a"); a.href = `/api/anh/${ids[0]}/tai`; a.download = ""; document.body.append(a); a.click(); a.remove(); } else guiZip({ ids: ids.join() }); }
+const taiTep = id => { const a = document.createElement("a"); a.href = `/api/anh/${id}/tai`; a.download = ""; document.body.append(a); a.click(); a.remove(); };
+// Điện thoại: lưu thẳng từng ảnh vào máy. Máy tính: một ảnh thì tải tệp, nhiều ảnh thì ZIP.
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), DT = IOS || /Android/i.test(UA);
+function taiVe(ids) { if (DT) return luuMay(ids); ids.length === 1 ? taiTep(ids[0]) : guiZip({ ids: ids.join() }); }
+async function taiHet() {
+  if (!DT) return guiZip(locAnh());
+  const q = new URLSearchParams(Object.entries(locAnh()).filter(x => x[1])), ids = new Set(kho.anh.map(a => a.id)); let het = ids.size >= kho.tong;
+  for (let bo = kho.anh.length; !het; bo += 60) { q.set("bo", bo); const { anh } = await goi("GET", "/anh?" + q); anh.forEach(a => ids.add(a.id)); het = !anh.length || ids.size >= kho.tong; }
+  await luuMay([...ids]);
+}
+const LO = 20, cho = ms => new Promise(r => setTimeout(r, ms)); let dot = 0;
+const khungLuu = (h, nut = "") => { $("luu").innerHTML = `<h2 tabindex="-1" autofocus>Lưu ảnh vào điện thoại</h2>${h}<div class="acts">${nut}<button data-luu="dong">Đóng</button></div>`; if (!$("luu").open) $("luu").showModal(); };
+async function luuMay(ids, tu = 0) {
+  const so = ++dot, lo = ids.slice(tu, tu + LO), n = ids.length, chia = IOS && !!navigator.canShare?.({ files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] });
+  // Trình duyệt trong Zalo và các app khác thường chặn tải tệp: hiện ảnh để chạm giữ và lưu.
+  if (/Zalo|FBAN|FBAV|; wv\)/i.test(UA) || (IOS && !chia)) return khungLuu(`<p>Chạm giữ vào từng ảnh rồi chọn <b>Lưu ảnh</b>. Muốn lưu nhiều ảnh cùng lúc, hãy mở trang này bằng ${IOS ? "Safari" : "Chrome"}.</p><div class="giu">${ids.map(i => `<img src="/api/anh/${i}" alt="Ảnh báo cáo" loading="lazy">`).join("")}</div>`);
+  if (!IOS) {
+    if (n === 1) { taiTep(ids[0]); return noi("Đang lưu ảnh vào máy"); }
+    for (const [i, id] of ids.entries()) {
+      khungLuu(`<p>Đang lưu ảnh ${i + 1}/${n}</p><p class="mut">Nếu Chrome hỏi cho phép tải nhiều tệp, bấm <b>Cho phép</b>.</p>`); taiTep(id); await cho(700); if (so !== dot) return;
+    }
+    return khungLuu(`<p>Đã gửi ${n} ảnh xuống máy. Mở <b>Thư viện ảnh</b>, album <b>Download</b> (hoặc Tải xuống) để xem.</p>`);
+  }
+  // iPhone: phải qua bảng chia sẻ của máy, chọn Lưu hình ảnh thì ảnh vào ứng dụng Ảnh.
+  const tep = [];
+  for (const id of lo) {
+    khungLuu(`<p>Đang chuẩn bị ảnh ${tu + tep.length + 1}/${n}</p>`);
+    const r = await fetch(`/api/anh/${id}/tai`).catch(() => null); if (so !== dot) return;
+    if (!r?.ok) return khungLuu(`<p>${r?.status === 404 ? "Có ảnh đã tự xóa. Tải lại trang rồi thử lại." : "Mất kết nối, thử lại."}</p>`);
+    const b = await r.blob(); if (so !== dot) return;
+    tep.push(new File([b], r.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] || "anh.jpg", { type: b.type }));
+  }
+  const con = tu + LO < n, nhanLo = n > LO ? ` (ảnh ${tu + 1} đến ${tu + lo.length} trong ${n})` : "";
+  khungLuu(`<p>${lo.length} ảnh đã sẵn sàng${nhanLo}. Bấm nút dưới, rồi chọn <b>Lưu ${lo.length > 1 ? lo.length + " hình ảnh" : "hình ảnh"}</b>.</p>`, `<button class="main" data-luu="chia">${ico("tai")}Lưu vào Ảnh</button>`);
+  $("luu").querySelector("[data-luu=chia]").onclick = async e => {
+    const nut = e.currentTarget; nut.disabled = true;
+    try { await navigator.share({ files: tep }); } catch (l) { nut.disabled = false; if (l.name !== "AbortError") noi("Máy chưa mở được bảng lưu, bấm lại lần nữa."); return; }
+    if (so !== dot) return;
+    if (con) return luuMay(ids, tu + LO);
+    $("luu").close(); noi("Xong. Mở ứng dụng Ảnh để xem");
+  };
+}
+$("luu").addEventListener("click", e => { if (e.target.closest("[data-luu=dong]")) $("luu").close(); });
+$("luu").addEventListener("close", () => { ++dot; $("luu").innerHTML = ""; });
 function xemAnh(i) {
   const a = kho.anh[i]; if (!a) return; const co = $("dlg").open && document.activeElement?.dataset?.huong; dangMo = null;
   hopThoai(`<div class="dd"><span class="mut">Ảnh ${i + 1}/${kho.tong}</span><button data-a="dong" aria-label="Đóng">${ico("dong")}</button></div><img class="anhlon" src="/api/anh/${a.id}" alt="Ảnh báo cáo ${esc(a.viec)}">${khungNghi(a.nghi ? [{ ...a, con: false }] : [])}<div class="lat"><button data-ga="${i - 1}" data-huong="t" ${i ? "" : "disabled"} aria-label="Ảnh trước">${ico("trai")}</button><button class="main" data-tv="${a.id}">${ico("tai")}Tải ảnh này</button><button data-ga="${i + 1}" data-huong="p" ${kho.anh[i + 1] ? "" : "disabled"} aria-label="Ảnh sau">${ico("phai")}</button></div>
