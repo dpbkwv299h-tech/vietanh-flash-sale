@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import * as V from "./viec.js";
-import { bot, ketNoi, nhanTin, guiTin, nhacHan } from "./bot.js";
+import { bot, ketNoi, nhanTin, guiTin, nhacHan, gomSot } from "./bot.js";
 import * as K from "./kho-anh.js";
 import { coBot } from "./zalo.js";
 import { boDau } from "./lenh.js";
@@ -156,6 +156,7 @@ app.use((e, _req, res, _next) => {
 await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); await c.query(fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8")); });
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
-nen(guiTin, 10000); nen(() => nhacHan(), 60000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
+nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
+nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);
 nen(() => pool.query("DELETE FROM phien WHERE het<now()").then(() => pool.query("DELETE FROM tin_den WHERE luc<now()-interval '7 days'")).then(() => pool.query("DELETE FROM tin_di WHERE xong AND luc<now()-interval '60 days'")), 36e5);
 process.on("SIGTERM", () => sv.close(() => pool.end().then(() => process.exit(0))));

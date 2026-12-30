@@ -87,12 +87,31 @@ export async function danhDau(c, toi, id, k, d) {
 const loaiAnh = b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "image/jpeg"
   : b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? "image/png"
   : b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "image/webp" : null;
-export async function themAnh(c, toi, id, dl) {
-  const v = await cuaToi(c, toi, id), loai = Buffer.isBuffer(dl) && loaiAnh(dl);
-  if (!loai) throw new Loi("Chỉ nhận ảnh JPG, PNG hoặc WebP.");
+export const ANH_MOI_LAN = 30;
+const demAnh = async (c, v) => +(await c.query("SELECT count(*) FROM anh WHERE viec_id=$1 AND vong=$2", [v.id, v.vong])).rows[0].count;
+export const laAnh = dl => Buffer.isBuffer(dl) && !!loaiAnh(dl);
+const luuAnh = async (c, v, toi, dl) => {
+  if (!laAnh(dl)) throw new Loi("Chỉ nhận ảnh JPG, PNG hoặc WebP.");
   if (dl.length > ANH_TOI_DA) throw new Loi("Ảnh quá lớn.", 413);
-  if (+(await c.query("SELECT count(*) FROM anh WHERE viec_id=$1 AND vong=$2", [id, v.vong])).rows[0].count >= 10) throw new Loi("Tối đa 10 ảnh mỗi lần nộp.");
-  return (await c.query("INSERT INTO anh(viec_id,vong,nguoi_id,loai,du_lieu) VALUES($1,$2,$3,$4,$5) RETURNING id", [id, v.vong, toi.id, loai, dl])).rows[0];
+  return (await c.query("INSERT INTO anh(viec_id,vong,nguoi_id,loai,du_lieu) VALUES($1,$2,$3,$4,$5) RETURNING id", [v.id, v.vong, toi.id, loaiAnh(dl), dl])).rows[0];
+};
+export async function themAnh(c, toi, id, dl) {
+  const v = await cuaToi(c, toi, id);
+  if (await demAnh(c, v) >= ANH_MOI_LAN) throw new Loi(`Tối đa ${ANH_MOI_LAN} ảnh mỗi lần nộp.`);
+  return luuAnh(c, v, toi, dl);
+}
+// Nộp cả loạt ảnh gửi qua Zalo. Việc đang chờ duyệt thì ảnh được bổ sung vào lần nộp đó.
+export async function nopAnh(c, toi, id, ds) {
+  const v = await lay(c, id), co = await demAnh(c, v), nhan = ds.slice(0, Math.max(0, ANH_MOI_LAN - co));
+  if (v.nguoi_id !== toi.id) throw new Loi(`#${id} là việc của ${v.nguoi}.`, 403);
+  if (v.trang_thai === 3) throw new Loi(`#${id} đã hoàn thành.`, 409);
+  for (const dl of nhan) await luuAnh(c, v, toi, dl);
+  const du = ds.length > nhan.length ? ` Tối đa ${ANH_MOI_LAN} ảnh nên bỏ ${ds.length - nhan.length} ảnh sau.` : "";
+  if (v.trang_thai === 2) {
+    if (nhan.length) await ghi(c, id, toi, `Gửi thêm ${nhan.length} ảnh`);
+    return { noi: `Đã thêm ${nhan.length} ảnh vào #${id} ${v.ten}, tổng ${co + nhan.length} ảnh.${du}` };
+  }
+  return { noi: (await nop(c, toi, id)).noi + du };
 }
 export async function xoaAnh(c, toi, anhId) {
   const a = (await c.query("SELECT viec_id, vong FROM anh WHERE id=$1", [anhId])).rows[0];

@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS anh (
 );
 CREATE INDEX IF NOT EXISTS anh_viec ON anh(viec_id, vong);
 CREATE INDEX IF NOT EXISTS anh_luc ON anh(luc DESC);
+-- Ảnh vừa gửi qua Zalo, đợi gom đủ loạt hoặc đợi biết của việc nào. Giữ 1 giờ.
+CREATE TABLE IF NOT EXISTS anh_cho (
+  id SERIAL PRIMARY KEY,
+  nguoi_id INTEGER NOT NULL REFERENCES nguoi(id),
+  chat TEXT NOT NULL,
+  viec_id INTEGER,
+  du_lieu BYTEA,                 -- trống nghĩa là tải hỏng
+  da_hoi BOOLEAN NOT NULL DEFAULT FALSE,
+  luc TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS anh_cho_nguoi ON anh_cho(nguoi_id);
 CREATE TABLE IF NOT EXISTS lich_su (
   id SERIAL PRIMARY KEY,
   viec_id INTEGER NOT NULL REFERENCES viec(id),

@@ -17,10 +17,79 @@ export async function ketNoi(biMat) {
   } catch (e) { bot.loi = e.message; console.error("Zalo:", e.message); }
 }
 
+// Zalo gửi mỗi ảnh trong loạt thành một tin riêng, đến gần như cùng lúc và không chắc đúng thứ tự.
+// Vì vậy ảnh được cất tạm, đợi vài giây không còn ảnh mới rồi nộp chung một lần.
+const DOI = +process.env.GOM_ANH_MS || 4000, CON_HAN = "luc>now()-interval '1 hour'";
+const dangTai = new Map(), hen = new Map();
+const nhoViec = (c, nguoi, viec) => c.query("UPDATE nguoi SET cho_anh=$2, cho_anh_luc=now() WHERE id=$1", [nguoi, viec]);
+function henGom(id) {
+  clearTimeout(hen.get(id));
+  hen.set(id, setTimeout(() => {
+    if (dangTai.get(id)) return henGom(id);
+    hen.delete(id); gomAnh(id).then(guiTin).catch(e => console.error("Gom ảnh:", e.message));
+  }, DOI));
+}
+async function nhanAnh(toi, m, chat, nhom, l) {
+  const so = String(m.caption ?? m.text ?? "").trim().match(/^#?(\d{1,9})$/), id = l.loai === "xong" ? l.id : so ? +so[1] : null;
+  if (nhom && !id && !(toi.cho_anh && Date.now() - toi.cho_anh_luc < 36e5)) return;
+  const url = [...new Set([m.photo_url || m.photo, m.photo_urls, m.media_urls].flat().filter(x => typeof x === "string"))].slice(0, V.ANH_MOI_LAN);
+  if (!url.length) { console.error("Ảnh Zalo: không có địa chỉ, các trường:", Object.keys(m).join(",")); url.push(""); }
+  dangTai.set(toi.id, (dangTai.get(toi.id) || 0) + 1);
+  try {
+    for (const u of url) {
+      let dl = null;
+      try { dl = await taiAnh(u, V.ANH_TOI_DA); if (!V.laAnh(dl)) { console.error("Ảnh Zalo: định dạng lạ, đầu tệp", dl.toString("hex", 0, 12)); dl = null; } }
+      catch (e) { if (u) console.error("Ảnh Zalo:", e.message); }
+      await pool.query("INSERT INTO anh_cho(nguoi_id,chat,viec_id,du_lieu) VALUES($1,$2,$3,$4)", [toi.id, chat, id, dl]);
+    }
+  } finally { const n = dangTai.get(toi.id) - 1; n ? dangTai.set(toi.id, n) : dangTai.delete(toi.id); henGom(toi.id); }
+}
+async function gomAnh(nguoiId) {
+  await tx(async c => {
+    const toi = (await c.query("SELECT * FROM nguoi WHERE id=$1 AND hoat_dong FOR UPDATE", [nguoiId])).rows[0];
+    const ds = (await c.query(`SELECT * FROM anh_cho WHERE nguoi_id=$1 AND ${CON_HAN} ORDER BY id`, [nguoiId])).rows, moi = ds.filter(a => !a.da_hoi);
+    if (!toi || !moi.length) return;
+    const chat = moi.at(-1).chat, noi = [], hong = moi.filter(a => !a.du_lieu), tot = ds.filter(a => a.du_lieu);
+    await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [hong.map(a => a.id)]);
+    if (tot.length) {
+      // Chú thích "xong 12" trên một ảnh áp dụng cho cả loạt.
+      let id = moi.find(a => a.viec_id)?.viec_id;
+      if (!id && toi.cho_anh && Date.now() - toi.cho_anh_luc < 36e5) {
+        const v = (await c.query("SELECT trang_thai, nop_luc FROM viec WHERE id=$1 AND nguoi_id=$2 AND NOT huy", [toi.cho_anh, toi.id])).rows[0];
+        // Vừa nộp xong thì ảnh đến muộn vẫn thuộc lần nộp đó; quá 3 phút thì hỏi lại cho chắc.
+        if (v && (v.trang_thai < 2 || (v.trang_thai === 2 && Date.now() - v.nop_luc < 18e4))) id = toi.cho_anh;
+      }
+      const nhom = new Map();
+      for (const a of tot) { if (a.viec_id) id = a.viec_id; nhom.set(id, [...(nhom.get(id) || []), a]); }
+      for (const [v, l] of nhom) {
+        const ids = l.map(a => a.id);
+        let r, loi = "";
+        if (v) {
+          await c.query("SAVEPOINT nop");
+          try { r = await V.nopAnh(c, toi, v, l.map(a => a.du_lieu)); await nhoViec(c, toi.id, v); }
+          catch (e) { if (!(e instanceof V.Loi)) throw e; await c.query("ROLLBACK TO SAVEPOINT nop"); loi = e.message + " "; }
+        }
+        if (r) { await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [ids]); noi.push(r.noi); continue; }
+        await c.query("UPDATE anh_cho SET da_hoi=TRUE, viec_id=NULL WHERE id=ANY($1)", [ids]);
+        const mo = (await c.query("SELECT id, ten FROM viec WHERE nguoi_id=$1 AND trang_thai<2 AND NOT huy ORDER BY han LIMIT 8", [toi.id])).rows;
+        noi.push(loi + (mo.length ? `Đã nhận ${l.length} ảnh. Ảnh này của việc nào? Nhắn, ví dụ: xong ${mo[0].id}\n${mo.map(x => `#${x.id} ${x.ten}`).join("\n")}` : `Đã nhận ${l.length} ảnh nhưng bạn không có việc nào đang mở.`));
+      }
+    }
+    if (hong.length) noi.push(`${hong.length} ảnh không tải được, bạn gửi lại hoặc nộp trên app.`);
+    await xepTin(c, chat, noi.join("\n"));
+  });
+}
+// Máy chủ khởi động lại giữa chừng thì gom nốt ảnh còn dở.
+export async function gomSot() {
+  for (const r of (await pool.query("SELECT nguoi_id FROM anh_cho WHERE NOT da_hoi GROUP BY nguoi_id HAVING max(luc)<now()-interval '15 seconds'")).rows) if (!hen.has(r.nguoi_id) && !dangTai.get(r.nguoi_id)) await gomAnh(r.nguoi_id);
+}
+
 export async function nhanTin(body) {
   const u = body?.result ?? body, m = u?.message;
   if (!m?.from?.id || !m.chat?.id || m.from.is_bot) return;
-  if (!["message.text.received", "message.image.received"].includes(u.event_name)) return;
+  const laAnh = u.event_name === "message.image.received" || [m.photo_url, m.photo_urls, m.media_urls].some(x => x?.length);
+  // Chỉ ghi tên trường, không ghi nội dung tin, để biết Zalo gửi dạng nào.
+  if (u.event_name !== "message.text.received") console.log("Tin Zalo:", u.event_name, Object.keys(m).join(","));
   const chat = String(m.chat.id), zid = String(m.from.id), nhom = String(m.chat.chat_type || "").toUpperCase() === "GROUP";
   if (m.message_id) {
     const r = await pool.query("INSERT INTO tin_den(id) VALUES($1) ON CONFLICT DO NOTHING", [`${chat}:${m.message_id}`]);
@@ -31,6 +100,10 @@ export async function nhanTin(body) {
   const l = docLenh(String(m.text ?? m.caption ?? ""), { tenBot: bot.ten, nguoi });
   if (toi && !nhom && toi.zalo_chat !== chat) await pool.query("UPDATE nguoi SET zalo_chat=$2 WHERE id=$1", [toi.id, chat]);
 
+  if (!laAnh && u.event_name !== "message.text.received") {
+    if (!nhom && toi && u.event_name === "message.unsupported.received") await traLoi("Bot chưa đọc được loại tin này. Nếu là ảnh, bạn gửi lại dưới dạng ảnh thường (không gửi dạng tệp), hoặc nộp nhiều ảnh cùng lúc trên app.");
+    return;
+  }
   if (l.loai === "ma") {
     const s = sai.get(zid) ?? { n: 0, het: Date.now() + 36e5 };
     if (s.het < Date.now()) { s.n = 0; s.het = Date.now() + 36e5; }
@@ -46,16 +119,8 @@ export async function nhanTin(body) {
   }
   if (!toi) return traLoi("Bạn chưa ghép Zalo. Mở app, vào Nhóm và Zalo để lấy mã, rồi nhắn cho bot: mã ABC123");
 
-  let id = l.id;
+  if (laAnh) return nhanAnh(toi, m, chat, nhom, l);
   try {
-    if (u.event_name === "message.image.received") {
-      const moi = toi.cho_anh_luc && Date.now() - toi.cho_anh_luc < 36e5;
-      if (l.loai !== "xong") { if (!toi.cho_anh || !moi) { if (nhom) return; return await traLoi("Ảnh này của việc nào? Gửi lại kèm chú thích, ví dụ: xong 12"); } id = toi.cho_anh; }
-      const url = m.photo_url || m.photo; if (!url) { console.error("Ảnh Zalo: không có địa chỉ, các trường:", Object.keys(m).join(",")); return await traLoi("Không đọc được ảnh, bạn gửi lại giúp."); }
-      let dl; try { dl = await taiAnh(url, V.ANH_TOI_DA); } catch (e) { console.error("Ảnh Zalo:", e.message); return await traLoi("Không tải được ảnh, bạn gửi lại hoặc nộp ảnh trên app."); }
-      console.log("Ảnh Zalo: đã tải", dl.length, "byte, đầu tệp", dl.toString("hex", 0, 12));
-      return await tx(async c => { await V.themAnh(c, toi, id, dl); const r = await V.nop(c, toi, id); if (!c.daGui.has(chat)) await xepTin(c, chat, r.noi); });
-    }
     await tx(async c => {
       let r;
       if (l.loai === "nhom") {
@@ -69,7 +134,13 @@ export async function nhanTin(body) {
       } else if (l.loai === "giao") r = await V.giao(c, toi, l);
       else if (l.loai === "nhan") r = await V.nhan(c, toi, l.id);
       else if (l.loai === "tien_do") r = await V.tienDo(c, toi, l.id, l.p);
-      else if (l.loai === "xong") r = await V.nop(c, toi, l.id);
+      else if (l.loai === "xong") {
+        await c.query("SELECT 1 FROM nguoi WHERE id=$1 FOR UPDATE", [toi.id]);
+        const cho = (await c.query(`SELECT id, du_lieu FROM anh_cho WHERE nguoi_id=$1 AND viec_id IS NULL AND du_lieu IS NOT NULL AND ${CON_HAN} ORDER BY id`, [toi.id])).rows;
+        r = cho.length ? await V.nopAnh(c, toi, l.id, cho.map(x => x.du_lieu)) : await V.nop(c, toi, l.id);
+        await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [cho.map(x => x.id)]);
+        await nhoViec(c, toi.id, l.id);
+      }
       else if (l.loai === "duyet") r = await V.duyet(c, toi, l.id);
       else if (l.loai === "tra") r = await V.tra(c, toi, l.id, l.ly_do);
       else r = { noi: l.noi || GIUP };
@@ -78,7 +149,8 @@ export async function nhanTin(body) {
   } catch (e) {
     if (e instanceof V.ThieuAnh) {
       await pool.query("UPDATE nguoi SET cho_anh=$2, cho_anh_luc=now() WHERE id=$1", [toi.id, l.id]);
-      return traLoi(`#${l.id} cần ảnh mới báo xong được. ${nhom ? "Nhắn riêng ảnh cho bot hoặc mở" : "Gửi ảnh vào đây hoặc mở"} app để nộp ảnh.${V.lienKet(l.id)}`);
+      if (dangTai.get(toi.id)) return; // ảnh đang tải về, gom xong sẽ trả lời
+      return traLoi(`#${l.id} cần ảnh mới báo xong được. ${nhom ? "Nhắn riêng ảnh cho bot hoặc mở" : "Gửi một hoặc nhiều ảnh vào đây, hoặc mở"} app để nộp ảnh.${V.lienKet(l.id)}`);
     }
     if (e instanceof V.Loi) return traLoi(e.message);
     throw e;
