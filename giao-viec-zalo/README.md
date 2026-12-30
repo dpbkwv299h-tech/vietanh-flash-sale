@@ -1,0 +1,40 @@
+# Giao việc nhóm qua Zalo
+
+App riêng, không dùng chung máy chủ hay dữ liệu với trang Flash Sale. `thiet-ke.html` là bản thiết kế bấm thử ban đầu.
+
+## Đưa lên Railway
+
+1. Tạo dự án mới, thêm PostgreSQL, thêm dịch vụ từ kho GitHub này với **Root Directory** là `giao-viec-zalo`.
+2. Đặt biến cho dịch vụ:
+
+| Biến | Giá trị |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `SETUP_KEY` | Chuỗi ngẫu nhiên từ 12 ký tự. Dùng để tạo quản lý đầu tiên và vào lại khi mất liên kết. Đổi chuỗi này thì phải khởi động lại app |
+| `ZALO_BOT_TOKEN` | Mã bot do Zalo cấp. Để trống thì web vẫn chạy, chỉ chưa có Zalo |
+
+3. Tạo tên miền công khai rồi triển khai lại. App tự tạo bảng và tự đăng ký webhook với Zalo.
+
+Biến không bắt buộc: `APP_URL` (khi dùng tên miền riêng), `ZALO_BOT_NAME` (khi tên bot trong nhóm khác tên Zalo trả về), `DATABASE_SSL=true`.
+
+## Bắt đầu dùng
+
+1. Quản lý mở web, nhập tên và mã thiết lập.
+2. Vào **Kết nối**, thêm thành viên, gửi riêng cho từng người liên kết đăng nhập của họ.
+3. Mỗi người vào **Kết nối**, bấm **Lấy mã ghép**, nhắn riêng cho bot `mã ABC123`.
+4. Thêm bot vào nhóm, quản lý nhắn `@Tên bot dùng nhóm này`.
+
+## Quy tắc
+
+- Chỉ quản lý giao, sửa, hủy, duyệt. Chỉ người làm cập nhật việc của mình.
+- Báo xong phải có ít nhất một ảnh. Bị trả lại thì phải nộp ảnh mới.
+- Nộp ảnh trên web, hoặc nhắn riêng ảnh cho bot kèm chú thích `xong 12`.
+- Nhắc trước hạn 2 giờ, nhắc khi trễ, tổng hợp lúc 8 giờ sáng. Không nhắc hạn từ 21 giờ đến 6 giờ.
+- Gửi vào nhóm hỏng thì app nhắn riêng cho người liên quan.
+- Ảnh nằm trong PostgreSQL và không tự xóa.
+
+## Kiểm thử
+
+    TEST_DATABASE_URL=postgres://.../thu npm test
+
+Bài kiểm thử **xóa sạch** cơ sở dữ liệu này, chỉ dùng cơ sở dữ liệu trống.

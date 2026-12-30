@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Giao việc nhóm</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="top"><h1>Giao việc nhóm</h1><span id="toi"></span></div>
+<nav aria-label="Các trang" id="nav" hidden><button data-v="bang-viec">Bảng việc</button><button data-v="theo-doi">Theo dõi</button><button data-v="ket-noi">Kết nối</button></nav></header>
+<main id="main">
+<section id="vao" class="vao" hidden></section>
+<section id="board" hidden><div class="bar"><input id="q" type="search" placeholder="Tìm việc" aria-label="Tìm việc"><select id="fil" aria-label="Lọc theo người"></select><button class="main" id="add">Giao việc</button></div><div class="cols" id="cols"></div></section>
+<section id="track" hidden></section>
+<section id="conn" hidden><div id="maz"></div><div id="kn"></div><div id="ng"></div><p style="margin-top:28px"><button id="ra">Đăng xuất</button></p></section>
+</main>
+<dialog id="dlg" aria-labelledby="dh"></dialog><div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script></body></html>
