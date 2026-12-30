@@ -51,8 +51,9 @@ export async function nhanTin(body) {
     if (u.event_name === "message.image.received") {
       const moi = toi.cho_anh_luc && Date.now() - toi.cho_anh_luc < 36e5;
       if (l.loai !== "xong") { if (!toi.cho_anh || !moi) { if (nhom) return; return await traLoi("Ảnh này của việc nào? Gửi lại kèm chú thích, ví dụ: xong 12"); } id = toi.cho_anh; }
-      const url = m.photo_url || m.photo; if (!url) return await traLoi("Không đọc được ảnh, bạn gửi lại giúp.");
-      let dl; try { dl = await taiAnh(url, V.ANH_TOI_DA); } catch { return await traLoi("Không tải được ảnh, bạn gửi lại hoặc nộp ảnh trên app."); }
+      const url = m.photo_url || m.photo; if (!url) { console.error("Ảnh Zalo: không có địa chỉ, các trường:", Object.keys(m).join(",")); return await traLoi("Không đọc được ảnh, bạn gửi lại giúp."); }
+      let dl; try { dl = await taiAnh(url, V.ANH_TOI_DA); } catch (e) { console.error("Ảnh Zalo:", e.message); return await traLoi("Không tải được ảnh, bạn gửi lại hoặc nộp ảnh trên app."); }
+      console.log("Ảnh Zalo: đã tải", dl.length, "byte, đầu tệp", dl.toString("hex", 0, 12));
       return await tx(async c => { await V.themAnh(c, toi, id, dl); const r = await V.nop(c, toi, id); if (!c.daGui.has(chat)) await xepTin(c, chat, r.noi); });
     }
     await tx(async c => {

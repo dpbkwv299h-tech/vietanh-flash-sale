@@ -21,12 +21,20 @@ test("đọc lệnh", () => {
   assert.equal(docLenh("12 kệ", o).loai, "giup"); assert.equal(docLenh("giao @Tí x", o).loai, "loi");
 });
 
+test("địa chỉ ảnh Zalo", async () => {
+  const { diaChiAnh } = await import("../zalo.js");
+  assert.deepEqual(diaChiAnh("http://photo-1.zdn.vn/a.jpg"), ["https://photo-1.zdn.vn/a.jpg", "http://photo-1.zdn.vn/a.jpg"]);
+  assert.deepEqual(diaChiAnh("http://noi-bo.internal/a"), ["https://noi-bo.internal/a"]);
+  assert.deepEqual(diaChiAnh("http://zdn.vn.xau.com/a"), ["https://zdn.vn.xau.com/a"]);
+  assert.deepEqual(diaChiAnh("file:///etc/passwd"), []);
+});
+
 test("toàn bộ luồng", async t => {
   const V = await import("../viec.js");
   await V.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
-  const tin = []; let hongNhom = false, wh;
+  const tin = []; let hongNhom = false, wh, lanAnh = 0;
   const zalo = http.createServer((q, s) => {
-    if (q.url === "/anh.jpg") return s.end(JPG);
+    if (q.url === "/anh.jpg") { if (!lanAnh++) { s.statusCode = 404; return s.end(); } return s.end(JPG); } // lần đầu chưa sẵn sàng
     let b = ""; q.on("data", c => b += c).on("end", () => {
       const j = JSON.parse(b || "{}"), k = q.url.split("/").pop(); let r = { ok: true, result: {} };
       if (k === "getMe") r.result = { id: "b", display_name: "Bot Giao Việc", can_join_groups: true };
