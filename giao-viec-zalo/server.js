@@ -86,22 +86,27 @@ api.get("/du-lieu", async (req, res) => {
     pool.query("SELECT id, ten, vai, hoat_dong, zalo_id IS NOT NULL AS zalo, zalo_chat IS NOT NULL AS nhan_rieng FROM nguoi ORDER BY id"),
     pool.query(`SELECT v.id, v.ten, v.nguoi_id, v.han, v.trang_thai, v.tien_do, v.buoc, v.vong, v.nop_luc, v.xong_luc, v.lap_id,
       (SELECT count(*)::int FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong) AS so_anh,
-      (SELECT a.id FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong ORDER BY a.luc LIMIT 1) AS anh_bia
-      FROM viec v WHERE NOT huy AND (trang_thai<3 OR xong_luc>now()-interval '30 days') ORDER BY han`)]);
+      (SELECT a.id FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong AND a.du_lieu IS NOT NULL ORDER BY a.luc LIMIT 1) AS anh_bia,
+      CASE WHEN v.trang_thai=2 AND $1 THEN (SELECT count(*)::int FROM anh_nghi a WHERE a.viec_id=v.id AND a.vong=v.vong) END AS so_nghi
+      FROM viec v WHERE NOT huy AND (trang_thai<3 OR xong_luc>now()-interval '30 days') ORDER BY han`, [req.toi.vai === "quan_ly"])]);
   res.json({ toi: { id: req.toi.id, ten: req.toi.ten, vai: req.toi.vai }, nguoi: n.rows, viec: v.rows });
 });
 api.get("/viec/:id", async (req, res) => {
   const id = /^\d{1,9}$/.test(req.params.id) ? +req.params.id : 0;
-  const [h, a] = await Promise.all([
+  const v = (await pool.query("SELECT nguoi_id FROM viec WHERE id=$1", [id])).rows[0], rieng = req.toi.vai === "quan_ly" || v?.nguoi_id === req.toi.id;
+  const [h, a, g] = await Promise.all([
     pool.query("SELECT l.noi_dung, l.luc, n.ten AS nguoi FROM lich_su l LEFT JOIN nguoi n ON n.id=l.nguoi_id WHERE viec_id=$1 ORDER BY l.id DESC", [id]),
-    pool.query("SELECT id, vong, luc FROM anh WHERE viec_id=$1 ORDER BY luc", [id])]);
-  res.json({ lich_su: h.rows, anh: a.rows });
+    pool.query("SELECT id, vong, luc, xoa_luc, du_lieu IS NOT NULL AS con FROM anh WHERE viec_id=$1 ORDER BY luc", [id]),
+    // Cảnh báo ảnh cũ: chỉ quản lý và người làm việc này thấy.
+    pool.query("SELECT * FROM anh_nghi WHERE viec_id=$1 AND $2", [id, rieng])]);
+  for (const n of g.rows) { const x = a.rows.find(x => x.id === n.id); if (x) x.nghi = { ly_do: V.lyDoNghi(n), cu: n.cu_con ? n.cu_id : null }; }
+  res.json({ lich_su: h.rows.filter(x => rieng || x.nguoi || !x.noi_dung.startsWith("Cảnh báo")), anh: a.rows });
 });
 api.post("/viec", json, lam((c, q) => V.giao(c, q.toi, q.body ?? {})));
 api.patch("/viec/:id", json, lam((c, q) => V.sua(c, q.toi, +q.params.id, q.body ?? {})));
 const VIEC = { nhan: V.nhan, nop: V.nop, duyet: V.duyet, huy: V.huy, nhac: V.nhac,
   "tien-do": (c, t, id, b) => V.tienDo(c, t, id, b.p), buoc: (c, t, id, b) => V.danhDau(c, t, id, b.k, b.d), tra: (c, t, id, b) => V.tra(c, t, id, b.ly_do) };
-api.post("/viec/:id/anh", express.raw({ type: "image/*", limit: V.ANH_TOI_DA }), lam((c, q) => V.themAnh(c, q.toi, +q.params.id, q.body)));
+api.post("/viec/:id/anh", express.raw({ type: "image/*", limit: V.ANH_TOI_DA }), lam((c, q) => V.themAnh(c, q.toi, +q.params.id, q.body, q.get("X-Gio-Chup"))));
 api.post("/viec/:id/:lam", json, lam((c, q) => { if (!Object.hasOwn(VIEC, q.params.lam)) throw new Loi("Không có thao tác này.", 404); return VIEC[q.params.lam](c, q.toi, +q.params.id, q.body ?? {}); }));
 api.get("/anh", ql, async (req, res) => res.json(await K.danhSach(req.query)));
 api.get("/anh/:id/tai", ql, async (req, res) => K.taiMotAnh(req.params.id, res));
@@ -109,6 +114,7 @@ api.post("/anh-zip", ql, express.urlencoded({ extended: false, limit: "50kb" }),
 api.get("/anh/:id", async (req, res) => {
   const a = (await pool.query("SELECT loai, du_lieu FROM anh WHERE id=$1", [uuid(req.params.id)])).rows[0];
   if (!a) throw new Loi("Không tìm thấy ảnh.", 404);
+  if (!a.du_lieu) throw new Loi("Ảnh đã tự xóa sau 48 giờ.", 410);
   res.set({ "Content-Type": a.loai, "Cache-Control": "private, max-age=86400" }).send(a.du_lieu);
 });
 api.delete("/anh/:id", lam((c, q) => V.xoaAnh(c, q.toi, uuid(q.params.id))));
@@ -165,6 +171,7 @@ await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); awa
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
 nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (await L.giaoLap()) await guiTin(); }, 20000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
+const donAnh = () => K.vanConThieu().then(K.xoaCu); donAnh().catch(e => console.error("Dọn ảnh:", e.message)); nen(donAnh, 6e5);
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);
 nen(() => pool.query("DELETE FROM phien WHERE het<now()").then(() => pool.query("DELETE FROM tin_den WHERE luc<now()-interval '7 days'")).then(() => pool.query("DELETE FROM tin_di WHERE xong AND luc<now()-interval '60 days'")), 36e5);
 process.on("SIGTERM", () => sv.close(() => pool.end().then(() => process.exit(0))));

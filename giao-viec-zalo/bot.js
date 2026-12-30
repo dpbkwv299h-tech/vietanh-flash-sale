@@ -69,7 +69,7 @@ async function gomAnh(nguoiId) {
           try { r = await V.nopAnh(c, toi, v, l.map(a => a.du_lieu)); await nhoViec(c, toi.id, v); }
           catch (e) { if (!(e instanceof V.Loi)) throw e; await c.query("ROLLBACK TO SAVEPOINT nop"); loi = e.message + " "; }
         }
-        if (r) { await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [ids]); noi.push(r.noi); continue; }
+        if (r) { await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [ids]); noi.push(r.noi + (chat === toi.zalo_chat ? r.rieng ?? "" : "")); continue; }
         await c.query("UPDATE anh_cho SET da_hoi=TRUE, viec_id=NULL WHERE id=ANY($1)", [ids]);
         const mo = (await c.query("SELECT id, ten FROM viec WHERE nguoi_id=$1 AND trang_thai<2 AND NOT huy ORDER BY han LIMIT 8", [toi.id])).rows;
         noi.push(loi + (mo.length ? `Đã nhận ${l.length} ảnh. Ảnh này của việc nào? Nhắn, ví dụ: xong ${mo[0].id}\n${mo.map(x => `#${x.id} ${x.ten}`).join("\n")}` : `Đã nhận ${l.length} ảnh nhưng bạn không có việc nào đang mở.`));
@@ -144,7 +144,7 @@ export async function nhanTin(body) {
       else if (l.loai === "duyet") r = await V.duyet(c, toi, l.id);
       else if (l.loai === "tra") r = await V.tra(c, toi, l.id, l.ly_do);
       else r = { noi: l.noi || GIUP };
-      if (r.noi && !c.daGui.has(chat)) await xepTin(c, chat, r.noi);
+      if (r.noi && (!c.daGui.has(chat) || (!nhom && l.loai === "xong"))) await xepTin(c, chat, r.noi + (nhom ? "" : r.rieng ?? ""));
     });
   } catch (e) {
     if (e instanceof V.ThieuAnh) {
@@ -191,9 +191,9 @@ export async function nhacHan(nay = new Date()) {
     if (gio < 8 || gio >= 12) return;
     const moi = await c.query("INSERT INTO cau_hinh VALUES('ban_tin',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1 WHERE cau_hinh.gia_tri<>$1", [homNay]);
     if (!moi.rowCount) return;
-    const ds = (await c.query("SELECT v.*, n.ten AS nguoi FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han", [])).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
+    const ds = (await c.query("SELECT v.*, n.ten AS nguoi, v.trang_thai=2 AND EXISTS(SELECT 1 FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong AND a.du_lieu IS NOT NULL AND a.xoa_luc<$1::timestamptz+interval '25 hours') AS sap_xoa FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han", [nay])).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
     const muc = (t, l) => l.length ? `\n${t} (${l.length}):\n` + l.slice(0, 10).map(v => `#${v.id} ${v.ten.slice(0, 60)}, ${v.nguoi}`).join("\n") + (l.length > 10 ? `\nvà ${l.length - 10} việc khác` : "") : "";
-    const noi = muc("Trễ hạn", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hạn hôm nay", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ duyệt", ds.filter(v => v.trang_thai === 2));
+    const noi = muc("Trễ hạn", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hạn hôm nay", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ duyệt, ảnh sắp tự xóa", ds.filter(v => v.sap_xoa)) + muc("Chờ duyệt", ds.filter(v => v.trang_thai === 2 && !v.sap_xoa));
     if (noi) await V.bao(c, "Việc sáng nay" + noi, await V.quanLy(c));
   });
 }

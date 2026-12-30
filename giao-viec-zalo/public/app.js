@@ -1,3 +1,4 @@
+import { gioChup } from "./exif.js";
 const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt() + ";");
 const ST = ["Mới giao", "Đang làm", "Chờ duyệt", "Hoàn thành"], TZ = "Asia/Ho_Chi_Minh";
 const fmt = d => new Date(d).toLocaleString("vi-VN", { timeZone: TZ, weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -10,10 +11,10 @@ const nhoGi = (k, v) => { try { if (v === undefined) return localStorage.getItem
 let nhanh = "", kieu = nhoGi("kieu") === "ds" ? "ds" : "bang", cot = null, cuNhat = "";
 let D = null, view = "bang-viec", dangMo = null, tm, moSo = 0;
 
-async function goi(cach, url, body) {
+async function goi(cach, url, body, dau) {
   const anh = body instanceof Blob;
   let r;
-  try { r = await fetch("/api" + url, { method: cach, headers: body ? { "Content-Type": anh ? body.type : "application/json" } : {}, body: body && (anh ? body : JSON.stringify(body)) }); }
+  try { r = await fetch("/api" + url, { method: cach, headers: { ...(body ? { "Content-Type": anh ? body.type : "application/json" } : {}), ...dau }, body: body && (anh ? body : JSON.stringify(body)) }); }
   catch { throw new Error("Mất kết nối mạng, thử lại."); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && D) { D = null; $("dlg").close(); manVao(); }
@@ -57,7 +58,7 @@ function ve() {
   $("tabcot").innerHTML = ["Mới", "Đang làm", "Chờ duyệt", "Xong"].map((s, i) => `<button data-cot="${i}" aria-pressed="${i === c}"><b>${nhom[i].length}</b>${s}</button>`).join("");
   $("cols").innerHTML = kieu === "ds"
     ? (L.length ? `<div class="ds"><div class="hang t"><span>Việc</span><span>Người làm</span><span>Hạn</span><span>Tiến độ</span><span>Trạng thái</span></div>${nhom.flat().map(t => `<button class="hang" data-id="${t.id}"><span><b>${esc(t.ten)}</b> <span class="mut">#${t.id}</span></span><span class="ai">${av(t.nguoi_id)}${esc(ten(t.nguoi_id))}</span><span>${t.trang_thai === 3 ? `<span class="han">${ico("ok")}${ngan(t.xong_luc)}</span>` : hanGon(t)}</span><span class="track" role="img" aria-label="${t.tien_do}%"><i style="width:${t.tien_do}%"></i></span>${nhan(t.trang_thai)}</button>`).join("")}</div>` : `<p class="trong">${loc ? "Không có việc khớp bộ lọc" : "Chưa có việc nào"}</p>`)
-    : `<div class="cols">${ST.map((s, i) => `<div class="col ${i === c ? "hien" : ""}"><h2><i class="cham" style="--c:var(--s${i})"></i>${s}<span>${nhom[i].length}</span></h2>${nhom[i].map(t => `<button class="task" data-id="${t.id}">${i > 1 && t.anh_bia ? `<img src="/api/anh/${t.anh_bia}" alt="Ảnh báo cáo" loading="lazy">` : ""}<b>${esc(t.ten)}${t.lap_id ? ` <span class="lapi" role="img" aria-label="Việc lặp lại">${ico("lap")}</span>` : ""}</b>${i === 1 ? `<span class="track" role="img" aria-label="${t.tien_do}%"><i style="width:${t.tien_do}%"></i></span>` : ""}<span class="row"><span class="ai">${av(t.nguoi_id)}${esc(ten(t.nguoi_id))}</span>${i === 3 ? `<span class="han">${ico("ok")}${ngan(t.xong_luc)}</span>` : i === 2 ? `<span class="han">${ico("anh")}${t.so_anh} ảnh</span>` : hanGon(t)}</span></button>`).join("") || `<p class="trong">${trong(i)}</p>`}</div>`).join("")}</div>`;
+    : `<div class="cols">${ST.map((s, i) => `<div class="col ${i === c ? "hien" : ""}"><h2><i class="cham" style="--c:var(--s${i})"></i>${s}<span>${nhom[i].length}</span></h2>${nhom[i].map(t => `<button class="task" data-id="${t.id}">${i > 1 && t.anh_bia ? `<img src="/api/anh/${t.anh_bia}" alt="Ảnh báo cáo" loading="lazy">` : ""}<b>${esc(t.ten)}${t.lap_id ? ` <span class="lapi" role="img" aria-label="Việc lặp lại">${ico("lap")}</span>` : ""}</b>${i === 1 ? `<span class="track" role="img" aria-label="${t.tien_do}%"><i style="width:${t.tien_do}%"></i></span>` : ""}<span class="row"><span class="ai">${av(t.nguoi_id)}${esc(ten(t.nguoi_id))}</span>${i === 3 ? `<span class="han">${ico("ok")}${ngan(t.xong_luc)}</span>` : i === 2 ? `<span class="han">${ico("anh")}${t.so_anh} ảnh</span>${t.so_nghi ? `<span class="nghi">${ico("canh")}Có thể ảnh cũ</span>` : ""}` : hanGon(t)}</span></button>`).join("") || `<p class="trong">${trong(i)}</p>`}</div>`).join("")}</div>`;
   if (giu) $("cols").querySelector(`[data-id="${giu}"]`)?.focus();
   veTheoDoi(n); hien();
 }
@@ -89,21 +90,23 @@ function veNguoi() {
     D.nguoi.map(n => `<div class="ng">${av(n.id, "to")}<div><b>${esc(n.ten)}</b><span class="mut">${n.vai === "quan_ly" ? "Quản lý" : "Nhân viên"}, ${!n.hoat_dong ? "đang khóa" : !n.zalo ? "chưa ghép Zalo" : n.nhan_rieng ? "đã ghép Zalo" : "đã ghép, chưa nhắn riêng cho bot"}</span></div>${n.hoat_dong ? `<button data-lk="${n.id}">Liên kết đăng nhập</button>` : ""}<button data-sn="${n.id}">Sửa</button></div>`).join("");
 }
 
+const khungNghi = (l, cua) => l.length ? `<div class="canh">${ico("canh")}<div><b>${l.length} ảnh có thể là ảnh cũ</b>${l.map(a => `<p>Ảnh ${esc(a.nghi.ly_do)}.${a.con ? ` <a href="/api/anh/${a.id}" target="_blank" rel="noopener">Ảnh này</a>` : ""}${a.nghi.cu ? ` <a href="/api/anh/${a.nghi.cu}" target="_blank" rel="noopener">Ảnh cũ</a>` : ""}</p>`).join("")}${cua ? "<p>Nếu chọn nhầm, bạn xóa ảnh đó và chụp ảnh mới.</p>" : ""}</div></div>` : "";
 async function chiTiet(id) {
   const t = viec(id); if (!t) return noi(`Không thấy việc #${id}.`);
   dangMo = id; const so = ++moSo;
   const x = await goi("GET", "/viec/" + id); if (so !== moSo) return;
   const cua = t.nguoi_id === D.toi.id && t.trang_thai < 2, anh = x.anh.filter(a => a.vong === t.vong), cu = x.anh.filter(a => a.vong !== t.vong);
-  const luoi = (l, xoa) => `<div class="anh">${l.map(a => `<div><a href="/api/anh/${a.id}" target="_blank" rel="noopener"><img src="/api/anh/${a.id}" alt="Ảnh nộp lúc ${fmt(a.luc)}" loading="lazy"></a>${xoa ? `<button data-xa="${a.id}" aria-label="Xóa ảnh">${ico("dong")}</button>` : ""}</div>`).join("")}</div>`;
+  const luoi = (l, xoa) => `<div class="anh">${l.filter(a => a.con).map(a => `<div class="${a.nghi ? "co" : ""}"><a href="/api/anh/${a.id}" target="_blank" rel="noopener"><img src="/api/anh/${a.id}" alt="Ảnh nộp lúc ${fmt(a.luc)}" loading="lazy"></a>${xoa ? `<button data-xa="${a.id}" aria-label="Xóa ảnh">${ico("dong")}</button>` : ""}</div>`).join("")}</div>`;
+  const con = anh.filter(a => a.con), nghi = anh.filter(a => a.nghi), het = l => { const n = l.filter(a => !a.con).length; return n ? `<p class="mut">${n} ảnh đã tự xóa sau 48 giờ.</p>` : ""; };
   $("dlg").innerHTML = `<div class="dd"><span class="mut">Việc #${id}</span><button data-a="dong" aria-label="Đóng">${ico("dong")}</button></div><h2 id="dh">${esc(t.ten)}</h2>
   <dl class="tin"><dt>Trạng thái</dt><dd>${nhan(t.trang_thai)}</dd><dt>Người làm</dt><dd class="ai">${av(t.nguoi_id)}${esc(ten(t.nguoi_id))}</dd><dt>Hạn</dt><dd>${fmt(t.han)} ${tre(t) ? hanGon(t) : ""}</dd>${cua && !t.buoc.length ? "" : `<dt>Tiến độ</dt><dd><span class="track"><i style="width:${t.tien_do}%"></i></span>${t.tien_do}%</dd>`}</dl>
   ${t.buoc.length ? "<h3>Các bước</h3>" : ""}${t.buoc.map((b, i) => `<label class="check"><input type="checkbox" data-k="${i}" ${b.d ? "checked" : ""} ${cua ? "" : "disabled"}>${esc(b.n)}</label>`).join("")}
   ${cua && !t.buoc.length ? `<label for="rg">Tiến độ <output id="ro">${t.tien_do}%</output></label><input type="range" id="rg" min="0" max="100" step="5" value="${t.tien_do}">` : ""}
-  ${anh.length ? `<h3>Ảnh báo cáo</h3>${luoi(anh, cua)}${QL() && t.trang_thai > 1 ? `<button data-tv="${anh.map(a => a.id).join()}" style="margin-top:10px">${ico("tai")}Tải ${anh.length} ảnh về</button>` : ""}` : ""}
-  ${cua ? `<label class="them"><input type="file" id="fa" accept="image/*" multiple>${ico("anh")}<span id="fat">${anh.length ? "Thêm ảnh" : "Chụp hoặc chọn ảnh báo cáo"}</span></label>${anh.length ? "" : '<p class="mut" style="margin:6px 0 0;font-size:14px">Cần ít nhất một ảnh mới báo xong được.</p>'}` : ""}
+  ${anh.length ? `<h3>Ảnh báo cáo</h3>${khungNghi(nghi, cua)}${luoi(anh, cua)}${het(anh)}${con.length && t.trang_thai > 1 ? `<p class="mut">Ảnh tự xóa lúc ${fmt(con[0].xoa_luc)}.</p>` : ""}${QL() && con.length && t.trang_thai > 1 ? `<button data-tv="${con.map(a => a.id).join()}">${ico("tai")}Tải ${con.length} ảnh về</button>` : ""}` : ""}
+  ${cua ? `<label class="them"><input type="file" id="fa" accept="image/*" multiple>${ico("anh")}<span id="fat">${con.length ? "Thêm ảnh" : "Chụp hoặc chọn ảnh báo cáo"}</span></label>${con.length ? "" : '<p class="mut" style="margin:6px 0 0;font-size:14px">Cần ít nhất một ảnh mới báo xong được.</p>'}` : ""}
   <p id="dloi" class="loi" role="alert"></p>
-  <div class="acts">${cua ? `${t.trang_thai ? "" : '<button data-a="nhan">Nhận việc</button>'}${t.buoc.length ? "" : '<button data-a="tien-do">Lưu tiến độ</button>'}<button class="main" data-a="nop" ${anh.length ? "" : "disabled"}>Báo xong</button>` : ""}${QL() && t.trang_thai === 2 ? '<button class="main" data-a="duyet">Duyệt</button><button data-a="tra">Trả lại</button>' : ""}${QL() && t.trang_thai < 2 ? '<button data-a="nhac">Nhắc qua Zalo</button><button data-a="sua">Sửa</button><button class="nguy" data-a="huy">Hủy việc</button>' : ""}</div>
-  ${cu.length ? `<h3>Ảnh các lần nộp trước</h3>${luoi(cu)}` : ""}
+  <div class="acts">${cua ? `${t.trang_thai ? "" : '<button data-a="nhan">Nhận việc</button>'}${t.buoc.length ? "" : '<button data-a="tien-do">Lưu tiến độ</button>'}<button class="main" data-a="nop" ${con.length ? "" : "disabled"}>Báo xong</button>` : ""}${QL() && t.trang_thai === 2 ? '<button class="main" data-a="duyet">Duyệt</button><button data-a="tra">Trả lại</button>' : ""}${QL() && t.trang_thai < 2 ? '<button data-a="nhac">Nhắc qua Zalo</button><button data-a="sua">Sửa</button><button class="nguy" data-a="huy">Hủy việc</button>' : ""}</div>
+  ${cu.length ? `<h3>Ảnh các lần nộp trước</h3>${khungNghi(cu.filter(a => a.nghi))}${luoi(cu)}${het(cu)}` : ""}
   <h3>Lịch sử</h3><ul class="hist">${x.lich_su.map(h => `<li>${esc(h.nguoi ?? "Tự động")}: ${esc(h.noi_dung)} <span class="mut">${fmt(h.luc)}</span></li>`).join("")}</ul>`;
   if (!$("dlg").open) $("dlg").showModal();
 }
@@ -183,7 +186,8 @@ document.addEventListener("change", e => {
   if (x.dataset.k !== undefined) thu(async () => { try { await goi("POST", `/viec/${dangMo}/buoc`, { k: +x.dataset.k, d: x.checked }); } catch (l) { x.checked = !x.checked; throw l; } await nap(); await chiTiet(dangMo); });
   if (x.id === "fa" && x.files.length) thu(async () => {
     const fs = [...x.files], id = dangMo; x.disabled = true; let loi;
-    try { for (const [i, f] of fs.entries()) { $("fat").textContent = `Đang gửi ảnh ${i + 1}/${fs.length}`; await goi("POST", `/viec/${id}/anh`, await thuNho(f)); } } catch (l) { loi = l; }
+    try { for (const [i, f] of fs.entries()) { $("fat").textContent = `Đang gửi ảnh ${i + 1}/${fs.length}`; // Thu nhỏ làm mất giờ chụp nên đọc trước từ ảnh gốc.
+      const g = gioChup(new Uint8Array(await f.slice(0, 262144).arrayBuffer())); await goi("POST", `/viec/${id}/anh`, await thuNho(f), g ? { "X-Gio-Chup": g } : {}); } } catch (l) { loi = l; }
     await nap(); if (dangMo === id && $("dlg").open) await chiTiet(id); if (loi) throw loi;
   });
 });
@@ -214,10 +218,9 @@ document.addEventListener("change", e => { if (e.target.id === "lk") { const t =
 // Trang hình ảnh (chỉ quản lý)
 let kho = { anh: [], tong: 0 }, luotAnh = 0, choGo; const chon = new Set();
 const lui = n => ngayVN(Date.now() - n * 864e5);
-const KHOANG = [["Hôm nay", () => [lui(0), lui(0)]], ["7 ngày qua", () => [lui(6), lui(0)]], ["Tháng này", () => [lui(0).slice(0, 8) + "01", lui(0)]], ["Tất cả", () => ["", ""]]];
-const locAnh = () => ({ tu: $("gtu").value, den: $("gden").value, nguoi: $("gng").value, viec: $("gv").value.trim() });
+const KHOANG = [["Hôm nay", () => [lui(0), lui(0)]], ["Hôm qua", () => [lui(1), lui(1)]], ["Tất cả", () => ["", ""]]];
+const locAnh = () => ({ tu: $("gtu").value, den: $("gden").value, nguoi: $("gng").value, viec: $("gv").value.trim(), nghi: $("gn").checked ? "1" : "" });
 async function moKho() {
-  if (!$("gng").options.length) { [$("gtu").value, $("gden").value] = KHOANG[1][1](); }
   const f = $("gng").value; $("gng").innerHTML = '<option value="">Cả nhóm</option>' + D.nguoi.map(n => `<option value="${n.id}" ${f == n.id ? "selected" : ""}>${esc(n.ten)}</option>`).join("");
   await napAnh();
 }
@@ -231,13 +234,13 @@ async function napAnh(them = false) {
 function veAnh() {
   const l = locAnh();
   $("gk").innerHTML = KHOANG.map(([c, f], i) => { const [a, z] = f(); return `<button data-gk="${i}" aria-pressed="${a === l.tu && z === l.den}">${c}</button>`; }).join("");
-  $("gt").textContent = kho.tong ? `${kho.tong} ảnh từ ${kho.so_viec} việc` : "Ảnh nhân viên nộp khi báo xong việc";
+  $("gt").textContent = kho.tong ? `${kho.tong} ảnh từ ${kho.so_viec} việc. Ảnh tự xóa sau 48 giờ, hãy tải về ảnh cần giữ.` : "Ảnh nhân viên nộp, tự xóa sau 48 giờ";
   $("gthem").hidden = kho.anh.length >= kho.tong;
   let ngay = "";
   $("gds").innerHTML = kho.anh.map((a, i) => {
     const n = ngayVN(a.luc), dau = n === ngay ? "" : `${ngay ? "</div>" : ""}<h2 class="ngay">${n === lui(0) ? "Hôm nay" : n === lui(1) ? "Hôm qua" : new Date(a.luc).toLocaleDateString("vi-VN", { timeZone: TZ, weekday: "long", day: "numeric", month: "numeric", year: "numeric" })}</h2><div class="luoi">`; ngay = n;
-    return `${dau}<div class="o"><button data-ga="${i}" aria-label="Xem ảnh ${esc(a.viec)}"><img src="/api/anh/${a.id}" alt="" loading="lazy"></button><label class="chon"><input type="checkbox" data-gc="${a.id}" ${chon.has(a.id) ? "checked" : ""} aria-label="Chọn ảnh ${esc(a.viec)}"></label><b>${esc(a.viec)}</b><span class="mut">${esc(a.nguoi)}, ${ngan(a.luc).split(" ")[1]}${a.lan_cu ? ", đã trả lại" : a.trang_thai === 3 ? "" : ", chờ duyệt"}</span></div>`;
-  }).join("") + (ngay ? "</div>" : '<p class="trong">Không có ảnh trong khoảng này. Chọn khoảng ngày khác hoặc bấm Tất cả.</p>');
+    return `${dau}<div class="o"><button data-ga="${i}" aria-label="Xem ảnh ${esc(a.viec)}"><img src="/api/anh/${a.id}" alt="" loading="lazy"></button>${a.nghi ? `<span class="nghi">${ico("canh")}Có thể ảnh cũ</span>` : ""}<label class="chon"><input type="checkbox" data-gc="${a.id}" ${chon.has(a.id) ? "checked" : ""} aria-label="Chọn ảnh ${esc(a.viec)}"></label><b>${esc(a.viec)}</b><span class="mut">${esc(a.nguoi)}, ${ngan(a.luc).split(" ")[1]}${a.lan_cu ? ", đã trả lại" : a.trang_thai === 3 ? "" : ", chờ duyệt"}</span></div>`;
+  }).join("") + (ngay ? "</div>" : '<p class="trong">Không có ảnh nào khớp. Ảnh quá 48 giờ đã được tự xóa.</p>');
   veNutTai();
 }
 function veNutTai() {
@@ -250,14 +253,14 @@ function guiZip(o) {
 function taiVe(ids) { if (ids.length === 1) { const a = document.createElement("a"); a.href = `/api/anh/${ids[0]}/tai`; a.download = ""; document.body.append(a); a.click(); a.remove(); } else guiZip({ ids: ids.join() }); }
 function xemAnh(i) {
   const a = kho.anh[i]; if (!a) return; const co = $("dlg").open && document.activeElement?.dataset?.huong; dangMo = null;
-  hopThoai(`<div class="dd"><span class="mut">Ảnh ${i + 1}/${kho.tong}</span><button data-a="dong" aria-label="Đóng">${ico("dong")}</button></div><img class="anhlon" src="/api/anh/${a.id}" alt="Ảnh báo cáo ${esc(a.viec)}"><div class="lat"><button data-ga="${i - 1}" data-huong="t" ${i ? "" : "disabled"} aria-label="Ảnh trước">${ico("trai")}</button><button class="main" data-tv="${a.id}">${ico("tai")}Tải ảnh này</button><button data-ga="${i + 1}" data-huong="p" ${kho.anh[i + 1] ? "" : "disabled"} aria-label="Ảnh sau">${ico("phai")}</button></div>
-  <h2 id="dh">${esc(a.viec)}</h2><dl class="tin"><dt>Người gửi</dt><dd class="ai">${av(a.nguoi_id)}${esc(a.nguoi)}</dd><dt>Gửi lúc</dt><dd>${fmt(a.luc)}</dd><dt>Trạng thái</dt><dd>${a.lan_cu ? "Ảnh của lần nộp trước, đã trả lại" : nhan(a.trang_thai)}</dd></dl>${viec(a.viec_id) ? `<button data-id="${a.viec_id}">Mở việc #${a.viec_id}</button>` : ""}`);
+  hopThoai(`<div class="dd"><span class="mut">Ảnh ${i + 1}/${kho.tong}</span><button data-a="dong" aria-label="Đóng">${ico("dong")}</button></div><img class="anhlon" src="/api/anh/${a.id}" alt="Ảnh báo cáo ${esc(a.viec)}">${khungNghi(a.nghi ? [{ ...a, con: false }] : [])}<div class="lat"><button data-ga="${i - 1}" data-huong="t" ${i ? "" : "disabled"} aria-label="Ảnh trước">${ico("trai")}</button><button class="main" data-tv="${a.id}">${ico("tai")}Tải ảnh này</button><button data-ga="${i + 1}" data-huong="p" ${kho.anh[i + 1] ? "" : "disabled"} aria-label="Ảnh sau">${ico("phai")}</button></div>
+  <h2 id="dh">${esc(a.viec)}</h2><dl class="tin"><dt>Người gửi</dt><dd class="ai">${av(a.nguoi_id)}${esc(a.nguoi)}</dd><dt>Gửi lúc</dt><dd>${fmt(a.luc)}</dd><dt>Tự xóa lúc</dt><dd>${fmt(a.xoa_luc)}</dd><dt>Trạng thái</dt><dd>${a.lan_cu ? "Ảnh của lần nộp trước, đã trả lại" : nhan(a.trang_thai)}</dd></dl>${viec(a.viec_id) ? `<button data-id="${a.viec_id}">Mở việc #${a.viec_id}</button>` : ""}`);
   if (co) $("dlg").querySelector(`[data-huong="${co}"]:enabled`)?.focus();
 }
 document.addEventListener("change", e => {
   const x = e.target;
   if (x.dataset.gc) { x.checked ? chon.add(x.dataset.gc) : chon.delete(x.dataset.gc); veNutTai(); }
-  if (["gtu", "gden", "gng"].includes(x.id)) thu(() => napAnh());
+  if (["gtu", "gden", "gng", "gn"].includes(x.id)) thu(() => napAnh());
 });
 $("gv").addEventListener("input", () => { clearTimeout(choGo); choGo = setTimeout(() => thu(() => napAnh()), 350); });
 $("q").addEventListener("input", ve); $("fil").addEventListener("change", () => { cot = null; ve(); });

@@ -38,6 +38,21 @@ test("lịch lặp lại", async () => {
   assert.equal(+lanToi({ thu: [], ngay_thang: 5, gio_giao: "00:30" }, T("2026-12-05T01:00")), +T("2027-01-05T00:30"));
 });
 
+const { default: sharp } = await import("sharp");
+// Ảnh có nhiều chi tiết, mỗi hạt giống một ảnh.
+const veAnh = (hat, { dx = 0, chup } = {}) => { let x = hat; const r = n => (x = (x * 48271) % 2147483647) % n; const o = Array.from({ length: 90 }, () => `<rect x="${r(800) - dx}" y="${r(600)}" width="${20 + r(120)}" height="${20 + r(120)}" fill="rgb(${r(256)},${r(256)},${r(256)})"/>`).join("");
+  const s = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#ccc"/>${o}</svg>`)); return (chup ? s.withExif({ IFD2: { DateTimeOriginal: chup } }) : s).jpeg({ quality: 88 }).toBuffer(); };
+test("dấu vân ảnh", async () => {
+  const { layVan, giong, NGUONG } = await import("../van.js"), a = await veAnh(11), v = async b => (await layVan(b)).van, g = await v(a);
+  assert.ok(giong(g, await v(await sharp(a).resize(300).jpeg({ quality: 50 }).toBuffer())) > NGUONG, "thu nhỏ, nén lại");
+  assert.ok(giong(g, await v(await sharp(a).webp({ quality: 60 }).toBuffer())) > NGUONG);
+  assert.ok(giong(g, await v(await veAnh(11, { dx: 40 }))) < NGUONG, "chụp lại lệch khung");
+  assert.ok(giong(g, await v(await veAnh(12))) < NGUONG);
+  assert.equal(await v(await sharp({ create: { width: 400, height: 300, channels: 3, background: "#eee" } }).jpeg().toBuffer()), null, "ảnh trơn không so");
+  assert.equal(+(await layVan(await veAnh(11, { chup: "2026:12:28 09:11:00" }))).chup, +new Date("2026-12-28T09:11:00+07:00"));
+  assert.equal((await layVan(JPG)).van, null);
+});
+
 test("toàn bộ luồng", async t => {
   const V = await import("../viec.js");
   await V.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
@@ -154,6 +169,32 @@ test("toàn bộ luồng", async t => {
   await t.test("loại tin Zalo chưa hỗ trợ", async () => {
     const n = tin.length; await gui("zH", "zH", undefined, { event_name: "message.unsupported.received" }); await nhan(/chưa đọc được loại tin/, n);
     const k = tin.length; await gui("zH", "G", undefined, { event_name: "message.unsupported.received" }); await gui("zH", "zH", "việc của tôi"); await nhan(/không còn việc|Việc của/, k); assert.equal(tin.slice(k).filter(m => m.chat_id === "G").length, 0);
+  });
+  await t.test("cảnh báo ảnh cũ và tự xóa sau 48 giờ", async () => {
+    const giao = async ten => (await goi(ql, "POST", "/viec", { ten, nguoi_id: hoa.id, han })).j.id, p = (id, b) => goi(hoa.ck, "POST", `/viec/${id}/anh`, b, "image/jpeg");
+    const g = await veAnh(101), a = await giao("Ảnh gốc"), n0 = tin.length;
+    assert.equal((await p(a, g)).j.nghi, undefined); assert.equal((await p(a, g)).j.nghi, undefined, "cùng lần nộp thì không cảnh báo"); await goi(hoa.ck, "POST", `/viec/${a}/nop`);
+    await nhan(new RegExp(`báo xong #${a} `), n0); assert.ok(!tin.slice(n0).some(m => /Cảnh báo/.test(m.text)));
+    // Quá 48 giờ: ảnh mất, dấu vân còn
+    const K = await import("../kho-anh.js"), gio = +(await V.pool.query("SELECT min(extract(epoch FROM xoa_luc-now()))/3600 AS g FROM anh WHERE viec_id=$1", [a])).rows[0].g; assert.ok(gio > 47.9 && gio <= 48);
+    const con0 = +(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count; assert.equal(await K.xoaCu(), 0, "chưa đủ 48 giờ thì giữ");
+    await V.pool.query("UPDATE anh SET xoa_luc=now()-interval '1 second' WHERE viec_id=$1", [a]); assert.equal(await K.xoaCu(), 2); assert.equal(+(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count, con0 - 2);
+    const ct = (await goi(ql, "GET", "/viec/" + a)).j; assert.ok(ct.anh.every(x => !x.con)); assert.equal((await goi(ql, "GET", "/anh/" + ct.anh[0].id)).s, 410); assert.equal((await goi(ql, "GET", "/anh?viec=" + a)).j.tong, 0);
+    assert.equal((await goi(ql, "POST", `/viec/${a}/duyet`)).s, 200);
+    // Gửi lại bản nén của ảnh đã xóa
+    const b = await giao("Dùng lại"), n = tin.length, r = (await p(b, await sharp(g).resize(500).jpeg({ quality: 60 }).toBuffer())).j; assert.match(r.nghi, new RegExp(`rất giống ảnh Hoa gửi ở việc #${a}`));
+    assert.equal((await p(b, await veAnh(102))).j.nghi, undefined); await goi(hoa.ck, "POST", `/viec/${b}/nop`);
+    const cb = await nhan(new RegExp(`Cảnh báo ảnh cũ, việc #${b}`), n); assert.equal(cb.chat_id, "zL"); assert.ok(!tin.slice(n).some(m => m.chat_id === "G" && /cũ/.test(m.text)), "không nêu trong nhóm");
+    const xem = async ck => (await goi(ck, "GET", "/viec/" + b)).j.anh.filter(x => x.nghi).length; assert.equal(await xem(ql), 1); assert.equal(await xem(hoa.ck), 1); assert.equal(await xem(minh.ck), 0); const ls = async ck => (await goi(ck, "GET", "/viec/" + b)).j.lich_su.some(x => /Cảnh báo/.test(x.noi_dung)); assert.ok(await ls(ql)); assert.ok(!await ls(minh.ck));
+    assert.equal((await goi(ql, "GET", "/anh?nghi=1&viec=" + b)).j.tong, 1); const du = async ck => (await goi(ck, "GET", "/du-lieu")).j.viec.find(x => x.id === b).so_nghi; assert.equal(await du(ql), 1); assert.equal(await du(minh.ck), null);
+    // Trả lại rồi nộp đúng ảnh vừa bị trả
+    await goi(ql, "POST", `/viec/${b}/tra`); assert.match((await p(b, await veAnh(102))).j.nghi, new RegExp(`trùng ảnh Hoa gửi ở việc #${b}`)); await goi(hoa.ck, "POST", `/viec/${b}/nop`); await goi(ql, "POST", `/viec/${b}/duyet`);
+    // Giờ chụp trước khi giao việc
+    const d = await giao("Giờ chụp"); assert.match((await p(d, await veAnh(103, { chup: "2026:01:02 09:11:00" }))).j.nghi, /chụp lúc .*trước khi giao việc/);
+    // Ảnh chưa nộp bị xóa thì phải gửi lại
+    await V.pool.query("UPDATE anh SET xoa_luc=now() WHERE viec_id=$1", [d]); await K.xoaCu(); assert.equal((await goi(hoa.ck, "POST", `/viec/${d}/nop`)).s, 422);
+    // Qua Zalo: người gửi được nhắc riêng
+    const m = tin.length; await gui("zH", "zH", undefined, { photo_url: `http://127.0.0.1:${zp}/anh.jpg`, caption: "xong " + d }); assert.match((await nhan(new RegExp(`Đã nộp #${d}`), m)).text, /có thể là ảnh cũ/); await goi(ql, "POST", `/viec/${d}/duyet`);
   });
   await t.test("gửi nhóm hỏng thì nhắn riêng", async () => {
     hongNhom = true; const n = tin.length;

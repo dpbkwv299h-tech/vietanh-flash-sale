@@ -1,14 +1,15 @@
 // Tổng hợp và tải ảnh báo cáo. Chỉ quản lý dùng.
 import zlib from "node:zlib";
 import { once } from "node:events";
-import { pool, Loi } from "./viec.js";
+import { pool, Loi, lyDoNghi } from "./viec.js";
+import { layVan } from "./van.js";
 import { boDau } from "./lenh.js";
 export const ZIP_TOI_DA = 300, MOI_TRANG = 60;
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // Chỉ tính ảnh đã nộp; ảnh nhân viên đang chọn dở thì chưa hiện.
 function loc(q) {
-  const dk = ["NOT v.huy", "(v.trang_thai>=2 OR a.vong<v.vong)"], ts = [], them = (s, x) => { ts.push(x); dk.push(s.replaceAll("?", "$" + ts.length)); };
+  const dk = ["NOT v.huy", "a.du_lieu IS NOT NULL", "(v.trang_thai>=2 OR a.vong<v.vong)"], ts = [], them = (s, x) => { ts.push(x); dk.push(s.replaceAll("?", "$" + ts.length)); };
   if (q.ids) {
     const ids = String(q.ids).split(","); if (ids.length > ZIP_TOI_DA || !ids.every(i => ID.test(i))) throw new Loi("Danh sách ảnh không hợp lệ.");
     them("a.id=ANY(?::uuid[])", ids);
@@ -19,13 +20,16 @@ function loc(q) {
   }
   if (q.nguoi) { if (!/^\d{1,9}$/.test(q.nguoi)) throw new Loi("Người không hợp lệ."); them("a.nguoi_id=?", +q.nguoi); }
   if (q.viec) { const t = String(q.viec).trim().slice(0, 100), so = t.match(/^#?(\d{1,9})$/); so ? them("v.id=?", +so[1]) : them("strpos(lower(v.ten), lower(?))>0", t.normalize("NFC")); }
+  if (q.nghi) dk.push("a.id IN (SELECT id FROM anh_nghi)");
   return { tu: `FROM anh a JOIN viec v ON v.id=a.viec_id JOIN nguoi n ON n.id=a.nguoi_id WHERE ${dk.join(" AND ")}`, ts };
 }
-const COT = "a.id, a.viec_id, v.ten AS viec, n.ten AS nguoi, a.nguoi_id, a.luc, a.vong, a.loai, v.trang_thai, a.vong<v.vong AS lan_cu";
+const COT = "a.id, a.viec_id, v.ten AS viec, n.ten AS nguoi, a.nguoi_id, a.luc, a.vong, a.loai, v.trang_thai, a.vong<v.vong AS lan_cu, a.xoa_luc";
 
 export async function danhSach(q) {
   const { tu, ts } = loc(q), bo = /^\d{1,7}$/.test(q.bo || "") ? +q.bo : 0;
   const [d, r] = await Promise.all([pool.query(`SELECT count(*)::int AS tong, count(DISTINCT v.id)::int AS so_viec ${tu}`, ts), pool.query(`SELECT ${COT} ${tu} ORDER BY a.luc DESC, a.id LIMIT ${MOI_TRANG} OFFSET ${bo}`, ts)]);
+  const ng = new Map((await pool.query("SELECT * FROM anh_nghi WHERE id=ANY($1)", [r.rows.map(a => a.id)])).rows.map(n => [n.id, { ly_do: lyDoNghi(n), cu: n.cu_con ? n.cu_id : null }]));
+  for (const a of r.rows) a.nghi = ng.get(a.id);
   return { ...d.rows[0], anh: r.rows, zip_toi_da: ZIP_TOI_DA };
 }
 const gon = (s, n) => boDau(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, n) || "khong-ten";
@@ -34,9 +38,19 @@ export function tenTep(a) {
   return `${d.slice(0, 10)}_${d.slice(11, 16).replace(":", "h")}_viec-${a.viec_id}_${gon(a.viec, 50)}_${gon(a.nguoi, 30)}_${a.id.slice(0, 6)}.${{ "image/png": "png", "image/webp": "webp" }[a.loai] || "jpg"}`;
 }
 export async function taiMotAnh(id, res) {
-  const a = ID.test(id) && (await pool.query(`SELECT ${COT}, a.du_lieu FROM anh a JOIN viec v ON v.id=a.viec_id JOIN nguoi n ON n.id=a.nguoi_id WHERE a.id=$1`, [id])).rows[0];
+  const a = ID.test(id) && (await pool.query(`SELECT ${COT}, a.du_lieu FROM anh a JOIN viec v ON v.id=a.viec_id JOIN nguoi n ON n.id=a.nguoi_id WHERE a.id=$1 AND a.du_lieu IS NOT NULL`, [id])).rows[0];
   if (!a) throw new Loi("Không tìm thấy ảnh.", 404);
   res.set({ "Content-Type": a.loai, "Content-Disposition": `attachment; filename="${tenTep(a)}"`, "Cache-Control": "private, no-store" }).send(a.du_lieu);
+}
+
+// Xóa ảnh quá 48 giờ. PostgreSQL dùng lại chỗ trống cho ảnh mới nên dung lượng không tăng mãi.
+export const xoaCu = async () => { const r = await pool.query("UPDATE anh SET du_lieu=NULL WHERE du_lieu IS NOT NULL AND xoa_luc<=now()"); if (r.rowCount) console.log(`Đã tự xóa ${r.rowCount} ảnh quá 48 giờ`); return r.rowCount; };
+// Ảnh có từ trước khi thêm tính năng quét: lấy dấu vân để sau này so được.
+export async function vanConThieu() {
+  for (;;) {
+    const a = (await pool.query("SELECT id, du_lieu FROM anh WHERE bam IS NULL AND du_lieu IS NOT NULL LIMIT 1")).rows[0]; if (!a) return;
+    const d = await layVan(a.du_lieu); await pool.query("UPDATE anh SET bam=$2, van=$3, dau=$4 WHERE id=$1", [a.id, d.bam, d.van, d.dau]);
+  }
 }
 
 // Ghi ZIP không nén (ảnh đã nén sẵn), đọc từng ảnh một để không tốn bộ nhớ.

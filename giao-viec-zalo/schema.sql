@@ -95,3 +95,21 @@ CREATE TABLE IF NOT EXISTS viec_lap (
 ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_id INTEGER REFERENCES viec_lap(id);
 ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_ngay DATE;
 CREATE UNIQUE INDEX IF NOT EXISTS viec_lap_ngay ON viec(lap_id, lap_ngay);
+-- Ảnh tự xóa 48 giờ sau khi nộp: chỉ bỏ du_lieu, giữ dòng này và dấu vân để nhận ra ảnh cũ gửi lại.
+-- Ảnh có trước khi thêm tính năng này được tính 48 giờ từ lúc nâng cấp.
+ALTER TABLE anh ALTER COLUMN du_lieu DROP NOT NULL;
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS xoa_luc TIMESTAMPTZ NOT NULL DEFAULT now()+interval '48 hours';
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS bam TEXT;          -- băm của tệp
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS van BYTEA;         -- dấu vân, xem van.js
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS dau BIT(900);      -- bản rút gọn của van để lọc nhanh
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS chup_luc TIMESTAMPTZ; -- giờ chụp ghi trong ảnh, nếu có
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS giong UUID;        -- ảnh đã gửi trước đó mà ảnh này giống
+ALTER TABLE anh ADD COLUMN IF NOT EXISTS trung BOOLEAN;     -- giống hệt từng byte
+CREATE INDEX IF NOT EXISTS anh_bam ON anh(bam);
+CREATE INDEX IF NOT EXISTS anh_xoa ON anh(xoa_luc) WHERE du_lieu IS NOT NULL;
+-- Ảnh nghi là ảnh cũ: giống ảnh đã gửi, hoặc chụp trước khi giao việc hơn một giờ.
+CREATE OR REPLACE VIEW anh_nghi AS
+  SELECT a.id, a.viec_id, a.vong, a.trung, g.id AS cu_id, g.viec_id AS cu_viec, g.luc AS cu_luc, g.du_lieu IS NOT NULL AS cu_con, gv.ten AS cu_ten, gn.ten AS cu_nguoi,
+    CASE WHEN a.chup_luc<v.tao_luc-interval '1 hour' THEN a.chup_luc END AS chup_luc
+  FROM anh a JOIN viec v ON v.id=a.viec_id LEFT JOIN anh g ON g.id=a.giong LEFT JOIN viec gv ON gv.id=g.viec_id LEFT JOIN nguoi gn ON gn.id=g.nguoi_id
+  WHERE g.id IS NOT NULL OR a.chup_luc<v.tao_luc-interval '1 hour';
