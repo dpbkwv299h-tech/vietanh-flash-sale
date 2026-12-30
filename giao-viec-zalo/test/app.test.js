@@ -29,6 +29,15 @@ test("địa chỉ ảnh Zalo", async () => {
   assert.deepEqual(diaChiAnh("file:///etc/passwd"), []);
 });
 
+test("lịch lặp lại", async () => {
+  const { dungNgay, lanToi } = await import("../lap.js"), T = s => new Date(s + "+07:00");
+  assert.ok(dungNgay({ thu: [7] }, "2027-01-03")); assert.ok(!dungNgay({ thu: [1] }, "2027-01-03"));
+  assert.ok(dungNgay({ thu: [], ngay_thang: 31 }, "2027-02-28")); assert.ok(!dungNgay({ thu: [], ngay_thang: 31 }, "2027-01-30"));
+  const l = { thu: [1, 4], gio_giao: "07:00" };
+  assert.equal(+lanToi(l, T("2026-12-31T06:00")), +T("2026-12-31T07:00")); assert.equal(+lanToi(l, T("2026-12-31T07:00")), +T("2027-01-04T07:00"));
+  assert.equal(+lanToi({ thu: [], ngay_thang: 5, gio_giao: "00:30" }, T("2026-12-05T01:00")), +T("2027-01-05T00:30"));
+});
+
 test("toàn bộ luồng", async t => {
   const V = await import("../viec.js");
   await V.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
@@ -158,6 +167,25 @@ test("toàn bộ luồng", async t => {
     const g = new Date("2026-05-05T08:00:00+07:00"); await nhacHan(g); await nhacHan(g);
     assert.equal(await dem("Sắp đến hạn #" + v3), 1); assert.equal(await dem("Việc sáng nay"), 1);
     const h = new Date("2026-05-05T10:00:00+07:00"); await nhacHan(h); await nhacHan(h); assert.equal(await dem("Trễ hạn #" + v3), 1);
+  });
+  await t.test("việc lặp lại", async () => {
+    const { giaoLap } = await import("../lap.js"), T = s => new Date(s + "+07:00"), m = { ten: "Vệ sinh tủ", nguoi_id: minh.id, thu: [1, 2, 3, 4, 5, 6, 7], gio_giao: "07:00", gio_han: "17:00", han_sau: 0, buoc: ["Lau"] };
+    assert.equal((await goi(hoa.ck, "POST", "/lap", m)).s, 403); assert.equal((await goi(hoa.ck, "GET", "/lap")).s, 403);
+    for (const x of [{ thu: [] }, { thu: [8] }, { gio_giao: "25:00" }, { gio_han: "06:00" }, { nguoi_id: 999 }, { ngay_thang: 3 }]) assert.equal((await goi(ql, "POST", "/lap", { ...m, ...x })).s, 400, JSON.stringify(x));
+    const a = (await goi(ql, "POST", "/lap", m)).j.id, b = (await goi(ql, "POST", "/lap", { ...m, ten: "Kiểm hạn dùng", nguoi_id: hoa.id })).j.id;
+    const dem = async () => +(await V.pool.query("SELECT count(*) FROM viec WHERE lap_id IS NOT NULL")).rows[0].count, tn = async () => (await V.pool.query("SELECT noi_dung FROM tin_di WHERE noi_dung LIKE 'Có % việc mới%'")).rows;
+    await V.pool.query("UPDATE viec_lap SET tu_luc='2027-03-01T08:00+07'");
+    await giaoLap(T("2027-03-01T09:00")); assert.equal(await dem(), 0, "không giao bù buổi trước khi đặt lịch");
+    await giaoLap(T("2027-03-02T06:59")); assert.equal(await dem(), 0);
+    await Promise.all([giaoLap(T("2027-03-02T07:00")), giaoLap(T("2027-03-02T07:00"))]); assert.equal(await dem(), 2); assert.equal((await tn()).length, 1);
+    await giaoLap(T("2027-03-03T18:00")); assert.equal(await dem(), 2, "quá hạn thì không giao");
+    assert.equal((await goi(ql, "PATCH", "/lap/" + a, { bat: false })).s, 200); await giaoLap(T("2027-03-04T07:01")); assert.equal(await dem(), 3);
+    const v = (await V.pool.query("SELECT * FROM viec WHERE lap_id=$1", [a])).rows[0]; assert.equal(+v.han, +T("2027-03-02T17:00")); assert.deepEqual(v.buoc, [{ n: "Lau", d: false }]);
+    assert.equal((await goi(ql, "PATCH", "/lap/" + a, { bat: true })).s, 200); assert.ok((await goi(ql, "GET", "/lap")).j.find(x => x.id === a).lan_toi);
+    await V.pool.query("UPDATE viec SET huy=TRUE WHERE lap_id IS NOT NULL");
+    assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);
+    for (const x of [a, b]) assert.equal((await goi(ql, "DELETE", "/lap/" + x)).s, 200);
+    await giaoLap(T("2027-03-05T07:01")); assert.equal(await dem(), 3); assert.equal((await goi(ql, "GET", "/lap")).j.length, 0);
   });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);

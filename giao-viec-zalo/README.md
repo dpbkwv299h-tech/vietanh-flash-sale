@@ -30,6 +30,7 @@ Biến không bắt buộc: `APP_URL` (khi dùng tên miền riêng), `ZALO_BOT_
 - Chỉ quản lý giao, sửa, hủy, duyệt. Chỉ người làm cập nhật việc của mình.
 - Báo xong phải có ít nhất một ảnh. Bị trả lại thì phải nộp ảnh mới.
 - Nộp ảnh trên web, hoặc nhắn riêng một hoặc nhiều ảnh cho bot, kèm chú thích `xong 12` hoặc nhắn `xong 12` trước hay sau khi gửi ảnh. Tối đa 30 ảnh mỗi lần nộp.
+- **Việc lặp lại**: lịch theo thứ hoặc theo ngày trong tháng, giờ Việt Nam. Mỗi lịch giao tối đa một việc mỗi ngày. App ngừng chạy đúng giờ giao thì giao bù trong ngày, nếu chưa quá hạn.
 - Nhắc trước hạn 2 giờ, nhắc khi trễ, tổng hợp lúc 8 giờ sáng. Không nhắc hạn từ 21 giờ đến 6 giờ.
 - Gửi vào nhóm hỏng thì app nhắn riêng cho người liên quan.
 - Quản lý xem tổng hợp ở trang **Hình ảnh**, tải từng ảnh hoặc tệp ZIP tối đa 300 ảnh. Nhân viên không tải được từ trang này.

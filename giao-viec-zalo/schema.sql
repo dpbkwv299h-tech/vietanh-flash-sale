@@ -77,3 +77,21 @@ CREATE TABLE IF NOT EXISTS tin_di (
   luc TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS tin_di_cho ON tin_di(gui_sau) WHERE NOT xong;
+CREATE TABLE IF NOT EXISTS viec_lap (
+  id SERIAL PRIMARY KEY,
+  ten TEXT NOT NULL,
+  nguoi_id INTEGER NOT NULL REFERENCES nguoi(id),
+  giao_boi INTEGER NOT NULL REFERENCES nguoi(id),
+  buoc JSONB NOT NULL DEFAULT '[]',
+  thu INTEGER[] NOT NULL DEFAULT '{}', -- 1 thứ hai … 7 chủ nhật; trống thì dùng ngay_thang
+  ngay_thang INTEGER,
+  gio_giao TEXT NOT NULL,              -- giờ Việt Nam, HH:MM
+  gio_han TEXT NOT NULL,
+  han_sau INTEGER NOT NULL DEFAULT 0,  -- hạn sau ngày giao mấy ngày
+  bat BOOLEAN NOT NULL DEFAULT TRUE,
+  xoa BOOLEAN NOT NULL DEFAULT FALSE,
+  tu_luc TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_id INTEGER REFERENCES viec_lap(id);
+ALTER TABLE viec ADD COLUMN IF NOT EXISTS lap_ngay DATE;
+CREATE UNIQUE INDEX IF NOT EXISTS viec_lap_ngay ON viec(lap_id, lap_ngay);

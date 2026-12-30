@@ -4,6 +4,7 @@ import fs from "node:fs";
 import * as V from "./viec.js";
 import { bot, ketNoi, nhanTin, guiTin, nhacHan, gomSot } from "./bot.js";
 import * as K from "./kho-anh.js";
+import * as L from "./lap.js";
 import { coBot } from "./zalo.js";
 import { boDau } from "./lenh.js";
 const { pool, tx, Loi } = V;
@@ -83,7 +84,7 @@ api.post("/ra", async (req, res) => { await pool.query("DELETE FROM phien WHERE 
 api.get("/du-lieu", async (req, res) => {
   const [n, v] = await Promise.all([
     pool.query("SELECT id, ten, vai, hoat_dong, zalo_id IS NOT NULL AS zalo, zalo_chat IS NOT NULL AS nhan_rieng FROM nguoi ORDER BY id"),
-    pool.query(`SELECT v.id, v.ten, v.nguoi_id, v.han, v.trang_thai, v.tien_do, v.buoc, v.vong, v.nop_luc, v.xong_luc,
+    pool.query(`SELECT v.id, v.ten, v.nguoi_id, v.han, v.trang_thai, v.tien_do, v.buoc, v.vong, v.nop_luc, v.xong_luc, v.lap_id,
       (SELECT count(*)::int FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong) AS so_anh,
       (SELECT a.id FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong ORDER BY a.luc LIMIT 1) AS anh_bia
       FROM viec v WHERE NOT huy AND (trang_thai<3 OR xong_luc>now()-interval '30 days') ORDER BY han`)]);
@@ -112,6 +113,11 @@ api.get("/anh/:id", async (req, res) => {
 });
 api.delete("/anh/:id", lam((c, q) => V.xoaAnh(c, q.toi, uuid(q.params.id))));
 
+api.get("/lap", ql, async (_req, res) => res.json(await L.danhSach(pool)));
+api.post("/lap", ql, json, lam((c, q) => L.them(c, q.toi, q.body ?? {})));
+api.patch("/lap/:id", ql, json, lam((c, q) => L.sua(c, q.params.id, q.body ?? {})));
+api.delete("/lap/:id", ql, lam((c, q) => L.xoa(c, q.params.id)));
+
 api.post("/nguoi", ql, json, lam(async (c, q) => {
   await c.query("LOCK TABLE nguoi IN SHARE ROW EXCLUSIVE MODE");
   return (await c.query("INSERT INTO nguoi(ten,vai) VALUES($1,$2) RETURNING id", [await tenNguoi(c, q.body?.ten), q.body?.vai === "quan_ly" ? "quan_ly" : "nhan_vien"])).rows[0];
@@ -125,6 +131,8 @@ api.patch("/nguoi/:id", ql, json, lam(async (c, q) => {
   if (!hd && n.hoat_dong) {
     const k = +(await c.query("SELECT count(*) FROM viec WHERE nguoi_id=$1 AND trang_thai<3 AND NOT huy", [n.id])).rows[0].count;
     if (k) throw new Loi(`${n.ten} còn ${k} việc chưa xong. Chuyển việc cho người khác trước.`, 409);
+    const lp = +(await c.query("SELECT count(*) FROM viec_lap WHERE nguoi_id=$1 AND NOT xoa", [n.id])).rows[0].count;
+    if (lp) throw new Loi(`${n.ten} còn ${lp} việc lặp lại. Đổi người làm hoặc xóa lịch trước.`, 409);
     await c.query("DELETE FROM phien WHERE nguoi_id=$1", [n.id]);
     await c.query("UPDATE nguoi SET ma_vao=NULL, ma_zalo=NULL, zalo_id=NULL, zalo_chat=NULL WHERE id=$1", [n.id]);
   }
@@ -156,7 +164,7 @@ app.use((e, _req, res, _next) => {
 await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); await c.query(fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8")); });
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
-nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
+nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (await L.giaoLap()) await guiTin(); }, 20000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);
 nen(() => pool.query("DELETE FROM phien WHERE het<now()").then(() => pool.query("DELETE FROM tin_den WHERE luc<now()-interval '7 days'")).then(() => pool.query("DELETE FROM tin_di WHERE xong AND luc<now()-interval '60 days'")), 36e5);
 process.on("SIGTERM", () => sv.close(() => pool.end().then(() => process.exit(0))));
