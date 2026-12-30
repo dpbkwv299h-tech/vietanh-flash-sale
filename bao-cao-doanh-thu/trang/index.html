@@ -1,66 +1,80 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Báo cáo cửa hàng 31325</title>
-<meta name="claude:search" content="Báo cáo vận hành một siêu thị Bách Hóa Xanh, 5 tab: doanh thu realtime, doanh thu theo ngành hàng so với tháng trước, doanh thu và giá vốn từng SKU theo nhóm hàng, hủy hàng cộng mất mát kiểm kê, MMKK hàng FMCG với nhóm dễ mất và ít mất. Trang tự làm mới khi thư mục Google Drive có file mới. Giao diện xanh lá, dùng được trên điện thoại.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<meta name="claude:search" content="Báo cáo vận hành một siêu thị Bách Hóa Xanh, 5 tab: doanh thu realtime, doanh thu theo ngành hàng so với tháng trước, doanh thu và giá vốn từng SKU theo nhóm hàng, hủy hàng cộng mất mát kiểm kê, MMKK hàng FMCG với nhóm dễ mất và ít mất. Trang tự làm mới khi thư mục Google Drive có file mới. Giao diện kiểu nhãn giá kệ hàng: thanh xanh lá, nhãn vàng với con số chính thật lớn, dùng được trên điện thoại.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1410);--soft:light-dark(#f1f6f3,#15211b);--ink:light-dark(#14231c,#e8f1ec);--mute:light-dark(#56675e,#9bb0a5);--line:light-dark(#d9e4de,#26372f);--brand:#00703a;--bar:light-dark(#00873f,#35b873);--bar0:light-dark(#b5cfc0,#3b5647);--up:light-dark(#1e7b45,#5fd08c);--upb:light-dark(#e3f4ea,#173826);--dn:light-dark(#c00000,#ff8a8a);--dnb:light-dark(#fbe4e4,#412122);--yel:#ffd400}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,'Segoe UI',sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{--so:'Barlow Condensed','Arial Narrow','Be Vietnam Pro',sans-serif;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,'Segoe UI',sans-serif;overflow-x:clip}
+button,select,summary{cursor:pointer}button{font-family:inherit}
 .w{max-width:1180px;margin:0 auto;padding-inline:16px}
-header{background:var(--brand);color:#fff;padding-block:18px 0}
-header p{margin:4px 0 10px;font-size:14px}
-h1{margin:0;font-size:clamp(20px,4vw,32px);line-height:1.1}h2{font-size:19px;line-height:1.25;margin:30px 0 4px}
-#chup,#moi,.ovh button{flex:none;font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:#00562d;cursor:pointer}
-#chup:disabled,#moi:disabled{opacity:.7}
-.nut{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}#tt{flex:1 1 120px;margin:0;font-size:14px;line-height:1.35}
-[hidden]{display:none!important}
-dialog{width:min(720px,100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:12px;background:var(--bg);color:var(--ink);overflow:hidden}
+header{background:var(--brand);color:#fff}
+header .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding-block:16px 14px}
+h1{margin:0;font:700 clamp(27px,4vw,40px)/1 var(--so)}header p{margin:0;font-size:14px;line-height:1.4}
+h2{font:700 26px/1.1 var(--so);margin:44px 0 6px}
+.nut{display:flex;gap:8px;grid-area:1/2/3/3}#tt{grid-column:1/-1}#tt:empty{display:none}
+#chup,#moi,.ovh button,#chupGt,.them{flex:none;font-weight:600;font-size:14px;line-height:1.2;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:#fff;color:#00562d}
+#moi{background:#005a2e;color:#fff}#chupGt{background:var(--brand);color:#fff;margin-bottom:8px}.them{width:100%;margin:8px 0;background:var(--soft);color:inherit}
+button:disabled{opacity:.7}
+.ke{position:sticky;top:0;z-index:2;background:#005a2e}
+nav{display:flex;gap:2px}
+nav button{font-weight:600;font-size:15px;line-height:1.2;min-height:50px;padding:6px 18px;border:0;background:transparent;color:#fff}
+nav button[aria-selected=true]{background:var(--yel);color:#14231c}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}header :focus-visible,nav :focus-visible{outline-color:#fff;outline-offset:-4px}nav [aria-selected=true]:focus-visible{outline-color:#14231c}
+dialog{width:min(720px,100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:8px;background:var(--bg);color:var(--ink);overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(0,0,0,.6)}
 .ovh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--brand);color:#fff}.ovh b{flex:1}
 #ovN{margin:10px 14px;font-size:14px}.ovi{overflow:auto;padding:0 14px 14px}.ovi img{display:block;width:100%;border:1px solid var(--line)}
-nav{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none}
-nav button{flex:none;font:600 14px/1.2 inherit;font-family:inherit;min-height:46px;padding:0 14px;border:0;border-radius:8px 8px 0 0;background:transparent;color:#fff;cursor:pointer}
-nav button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 4px var(--yel)}
-:focus-visible{outline:3px solid var(--yel);outline-offset:-3px}
-main{padding-bottom:48px}
-.sub{color:var(--mute);font-size:13.5px;margin:0 0 12px;max-width:75ch}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:20px 36px;align-items:end;padding-top:24px}
-.big{font-size:clamp(34px,6vw,54px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px 22px;margin-top:20px;padding-block:14px;border-block:1px solid var(--line)}
-.kv b{display:block;font-size:21px;line-height:1.25}.kv span{font-size:13px;color:var(--mute)}.kv small{display:block;font-size:13px}
-.up{color:var(--up)}.dn{color:var(--dn)}td.up{background:var(--upb)}td.dn{background:var(--dnb)}
-.warn{background:light-dark(#fff4cc,#3a3210);border-radius:8px;padding:10px 14px;margin:16px 0 0;font-size:14px}
-#tip{min-height:22px;font-size:13.5px}
+main{padding-block:20px 56px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px;max-width:75ch}.nhan+.sub{margin-top:14px}
+/* Nhãn kệ: phần vàng là con số chính, phần bên là các số đi kèm */
+.nhan{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.gia{display:flex;flex-direction:column;justify-content:center;background:var(--yel);color:#14231c;padding:22px 24px 24px;border-radius:8px 0 0 8px}
+.gia p{margin:0;font-weight:500}.gia .ghi{margin-top:12px;font-weight:400}
+.big{font:700 clamp(68px,10vw,124px)/.95 var(--so);letter-spacing:-.015em;white-space:nowrap;margin-top:6px}.big.dai{font-size:clamp(56px,7.4vw,92px)}
+.big i{font-style:normal;font-size:.6em}.big small{font-size:.42em;letter-spacing:0}.gia .dn{color:#a80000}.gia .up{color:#00562d}
+.ben{display:flex;flex-direction:column;justify-content:center;background:var(--soft);padding:20px 24px;border-radius:0 8px 8px 0}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px}
+.kv.bon{grid-template-columns:repeat(2,minmax(0,1fr))}.kv b{display:block;font:700 30px/1.1 var(--so)}.kv span{font-size:14px;color:var(--mute)}.kv small{display:block;font-size:13px;line-height:1.4}
+.up{color:var(--up)}.dn{color:var(--dn)}td.up,td.dn{font-weight:600}
+.warn{background:var(--soft);border-radius:6px;padding:12px 16px;margin:14px 0 0;font-size:14px}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
-th{font-size:13px;font-weight:600;color:var(--mute);text-align:right;padding:8px;border-bottom:2px solid var(--brand);vertical-align:bottom}
-td{padding:8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th{font-size:13px;font-weight:600;color:var(--mute);text-align:right;padding:8px;border-bottom:2px solid var(--ink);vertical-align:bottom;line-height:1.3}
+td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left;white-space:normal}
 tr.s td{background:var(--soft);font-weight:700}
+@media(hover:hover){tbody tr:hover td,summary:hover{background:var(--soft)}}
+/* thanh lệch quanh vạch giữa: trái là giảm, phải là tăng */
+.lech{display:flex;width:100%;height:5px;margin-top:4px;background:var(--line)}.lech i{height:100%;background:var(--bar)}.lech .am{background:var(--dn)}
 .flt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
-.flt input,.flt select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;flex:1 1 160px}
+.flt input,.flt select{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:inherit;flex:1 1 160px}
 details{border-bottom:1px solid var(--line)}
-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 4px;cursor:pointer;min-height:46px;list-style:none}
+summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 6px;min-height:48px;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary b::before{content:"+";display:inline-block;width:18px;color:var(--mute)}details[open]>summary b::before{content:"–"}
-summary span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}summary small{grid-column:1/-1;padding-left:18px;color:var(--mute);font-size:13px}
-.trk{grid-column:1/-1;height:6px;margin-left:18px;background:var(--soft);border-radius:3px}.trk i{display:block;height:100%;border-radius:3px;background:var(--bar)}.trk.r i{background:var(--dn)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
-.code{display:block;color:var(--mute);font-size:13px}
-.empty{background:var(--soft);border-radius:10px;padding:22px;margin-top:24px;max-width:760px}.empty h2{margin-top:0}
-[hidden]{display:none!important}.gth{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px}
-#chupGt{font:600 14px/1.2 'Be Vietnam Pro',system-ui,sans-serif;min-height:44px;padding:0 14px;margin-bottom:10px;border:0;border-radius:8px;background:#00703a;color:#fff;cursor:pointer}#chupGt:disabled{opacity:.7}
-.them{font:600 14px/1.2 inherit;font-family:inherit;min-height:44px;width:100%;margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit;cursor:pointer}
-table.gt{table-layout:fixed}.gt th{text-align:left}.gt th:first-child{width:28%}.gt td{text-align:left;white-space:normal;vertical-align:top;overflow-wrap:break-word}.gt td span{display:block;font-size:13px}
-.gt textarea{display:block;width:100%;min-height:60px;padding:8px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:8px;resize:none;overflow:hidden}.gt textarea[hidden]{display:none}.gt textarea:focus-visible{outline-offset:0}.gtd{white-space:pre-wrap;font-size:15px;line-height:1.4}
+summary span{font:700 20px/1.2 var(--so);text-align:right}summary small{grid-column:1/-1;padding-left:18px;color:var(--mute);font-size:13px}
+.trk{grid-column:1/-1;height:6px;margin:4px 0 0 18px;background:var(--line)}.trk i{display:block;height:100%;background:var(--bar)}.trk.r i{background:var(--dn)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.quy{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:24px 32px}.quy h3{margin:0;font-size:16px}.quy p{margin:2px 0;font-size:14px}.quy b{display:block;font:700 44px/1.1 var(--so)}.quy .trk{height:10px;margin:8px 0}
+.code{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.empty{background:var(--soft);border-radius:8px;padding:24px;max-width:760px}.empty h2{margin-top:0}
+.gth{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;margin-top:44px}.gth h2{margin-top:0}
+table.gt{table-layout:fixed}.gt th{text-align:left}.gt th:first-child{width:28%}.gt td{text-align:left;white-space:normal;vertical-align:top;overflow-wrap:break-word}.gt td span{display:block;font-size:14px;font-weight:600}
+.gt textarea{display:block;width:100%;min-height:64px;padding:9px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;resize:none;overflow:hidden}.gt textarea:focus-visible{outline-offset:0}.gtd{white-space:pre-wrap;font-size:15px;line-height:1.4}
 footer{overflow-wrap:anywhere;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:16px 32px}footer summary{display:block}
-@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 5px;font-size:13px}.h{display:none}}
+@media(max-width:760px){
+header .w{grid-template-columns:minmax(0,1fr)}.nhan,.two{grid-template-columns:minmax(0,1fr)}.gia{border-radius:8px 8px 0 0;padding:16px 18px 18px}.ben{border-radius:0 0 8px 8px;padding:18px}
+.kv{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.kv b{font-size:27px}
+.nut{grid-area:auto;margin-top:8px}.nut button{flex:1}
+.ke .w{padding-inline:4px}nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}nav button{font-size:12.5px;padding:7px 2px;min-height:54px}
+th,td{padding:9px 4px;font-size:13px}.h{display:none}}
 </style></head><body>
 <header><div class="w"><h1>Báo cáo cửa hàng <span id="st"></span></h1><p id="luc">Đang tải số liệu…</p>
-<div class="nut"><p id="tt" role="status"></p><button type="button" id="moi" hidden>Làm mới</button><button type="button" id="chup" hidden>Chụp ảnh</button></div>
-<nav role="tablist" id="nav"></nav></div></header>
+<div class="nut"><button type="button" id="moi" hidden>Làm mới</button><button type="button" id="chup" hidden>Chụp ảnh</button></div><p id="tt" role="status"></p></div></header>
+<div class="ke"><div class="w"><nav role="tablist" id="nav" aria-label="Các phần của báo cáo"></nav></div></div>
 <main class="w" id="main"></main>
 <footer class="w" id="ft"></footer>
 <dialog id="ov" aria-labelledby="ovT"><div class="ovh"><b id="ovT">Ảnh báo cáo</b><button type="button" id="ovL" hidden>Lưu ảnh</button><button type="button" id="ovX">Đóng</button></div><p id="ovN" role="status"></p><div class="ovi"><img id="ovI" alt=""></div></dialog>
@@ -77,19 +91,19 @@ const cls=v=>v>0?'up':v<0?'dn':'',mc=v=>v>0?'dn':v<0?'up':'';
 const dau=(v,f)=>v>0?'▲ '+f(v):v<0?'▼ '+f(-v):'–';
 const tl=(a,b)=>a==null||!b?'–':dau(a/b-1,x=>(x*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%');
 const sum=(a,f)=>a.reduce((s,x)=>s+(f(x)||0),0);
-const kv=a=>`<div class="kv">${a.map(([l,v,s,c])=>`<div><span>${l}</span><b>${v}</b>${s?`<small class="${c||''}">${s}</small>`:''}</div>`).join('')}</div>`;
+const kv=a=>`<div class="kv${a.length===4?' bon':''}">${a.map(([l,v,s,c])=>`<div><span>${l}</span><b>${v}</b>${s?`<small class="${c||''}">${s}</small>`:''}</div>`).join('')}</div>`;
 const bang=(h,r)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th${x[0]=='~'?' class="h"':''}>${x.replace('~','')}</th>`).join('')}</tr></thead><tbody>${r.join('')}</tbody></table></div>`;
 const trong=(t,x)=>`<div class="empty"><h2>${t}</h2><p style="margin:6px 0 0">${x}</p></div>`;
+const nhan=(l,v,c,ben,ghi)=>`<section class="nhan"><div class="gia"><p>${l}</p><div class="big ${c||''}${v.length>8?' dai':''}">${v.replace(/ (triệu|đ)$/,' <small>$1</small>').replace(/^([▲▼]) /,'<i>$1</i> ')}</div>${ghi?`<p class="ghi">${ghi}</p>`:''}</div><div class="ben">${ben}</div></section>`;
 let D;
-const TAB=[['realtime','Doanh thu realtime',rt],['nganh-hang','Theo ngành hàng',ng],['sku','Doanh thu / giá vốn SKU',sku],['huy-mmkk','Hủy hàng + MMKK',hm],['mmkk-fmcg','MMKK FMCG',fm]];
+const TAB=[['realtime','Doanh thu realtime',rt],['nganh-hang','Theo ngành hàng',ng],['sku','Doanh thu / giá vốn',sku],['huy-mmkk','Hủy hàng + MMKK',hm],['mmkk-fmcg','MMKK FMCG',fm]];
 
 function rt(){
  const r=D.rt;if(!r)return trong('Chưa có doanh thu','Bỏ file Doanh thu theo siêu thị vào thư mục Drive.');
  const n=r.nay,la=r.ngay===D.nay,g=x=>x&&x.b?x.dt/x.b:null,t=r.ngay.slice(0,7),td=r.ngay_ds.filter(x=>x.d.startsWith(t));
  const dang=r.do_dang,sv=(l,o)=>o?dang?[l.replace('So','Đạt so'),pc(n.dt,o.dt),'của '+tien(o.dt)+' cả ngày','']:[l,tl(n.dt,o.dt),tien(o.dt),'']:[l,'–','chưa có số ngày này',''];
- return (la?'':`<p class="warn">Chưa có file của hôm nay (${dm(D.nay)}). Đang hiện ngày gần nhất có số: <b>${dm(r.ngay)}</b>.</p>`)+
- `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu ${la?'hôm nay':'ngày '+dm(r.ngay)}${dang?', '+(r.gio?'đến '+r.gio:'tạm tính'):''}</p><div class="big">${tr(n.dt)} triệu</div></div></div>`+
- kv([['Lượt bill',n.b==null?'–':nf(n.b),r.qua&&r.qua.b?dang?'đạt '+pc(n.b,r.qua.b)+' hôm trước':tl(n.b,r.qua.b)+' so hôm trước':'',''],['Giá trị bill',tien(g(n)),g(r.qua)?tl(g(n),g(r.qua))+' so hôm trước':'',g(r.qua)?cls(g(n)-g(r.qua)):''],sv('So với hôm trước',r.qua),sv('So cùng thứ tuần trước',r.tuan),['Lũy kế tháng '+(+t.slice(5)),tr(sum(td,x=>x.dt))+' triệu',td.length+' ngày có số',''],['Doanh thu online',n.on==null?'–':tien(n.on),n.on==null?'':pc(n.on,n.dt)+' doanh thu','']])+
+ return nhan(`Doanh thu ${la?'hôm nay':'ngày '+dm(r.ngay)}${dang?', '+(r.gio?'đến '+r.gio:'tạm tính'):''}`,tr(n.dt)+' triệu','',kv([['Lượt bill',n.b==null?'–':nf(n.b),r.qua&&r.qua.b?dang?'đạt '+pc(n.b,r.qua.b)+' hôm trước':tl(n.b,r.qua.b)+' so hôm trước':'',''],['Giá trị bill',tien(g(n)),g(r.qua)?tl(g(n),g(r.qua))+' so hôm trước':'',g(r.qua)?cls(g(n)-g(r.qua)):''],sv('So với hôm trước',r.qua),sv('So cùng thứ tuần trước',r.tuan),['Lũy kế tháng '+(+t.slice(5)),tr(sum(td,x=>x.dt))+' triệu',td.length+' ngày có số',''],['Doanh thu online',n.on==null?'–':tien(n.on),n.on==null?'':pc(n.on,n.dt)+' doanh thu','']]))+
+ (la?'':`<p class="warn">Chưa có file của hôm nay (${dm(D.nay)}). Đang hiện ngày gần nhất có số: <b>${dm(r.ngay)}</b>.</p>`)+
  tuan(r,dang)+thangNay(td,r.ngay,dang)+
  (r.moc.length>1?`<h2>Diễn biến trong ngày</h2><p class="sub">Mỗi dòng là một lần đưa file lên Drive.</p>`+bang(['Lúc','Doanh thu','Tăng thêm','Bill'],r.moc.map((m,i)=>`<tr><td>${gio(m.luc)}</td><td>${nf(m.dt)}</td><td>${i?'+'+nf(m.dt-r.moc[i-1].dt):'–'}</td><td>${nf(m.b)}</td></tr>`).reverse()):'')+
  (r.kv.length?`<h2>Các siêu thị trong khu vực</h2>`+bang(['Siêu thị','DT (triệu)','So hôm trước','Bill','~GTB'],r.kv.map(x=>`<tr class="${x.s===D.st?'s':''}"><td>${esc(x.ten)}</td><td>${tr(x.dt)}</td><td>${tl(x.dt,x.qua)}</td><td>${nf(x.b)}</td><td class="h">${x.b?nf(x.dt/x.b):'–'}</td></tr>`)):'');
@@ -113,12 +127,12 @@ function ng(){
  const r=D.ng;if(!r)return trong('Chưa có doanh thu ngành hàng','Bỏ file Doanh thu theo ngành hàng vào thư mục Drive.');
  const S=(l,n)=>({g:n,nay:sum(l,x=>x.nay),nay_so:sum(l,x=>x.nay_so),truoc_so:sum(l,x=>x.truoc_so),truoc:sum(l,x=>x.truoc),du_kien:sum(l,x=>x.du_kien)});
  const T=S(r.ds,'Tổng'),c=x=>cls(x.nay_so-x.truoc_so);
- const d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(x.g)}</td><td>${tr(x.truoc_so)}</td><td>${tr(x.nay_so)}</td><td class="${c(x)}">${dau(x.nay_so-x.truoc_so,tr)}</td><td class="${c(x)}">${tl(x.nay_so,x.truoc_so)}</td><td class="h">${pc(x.nay_so,T.nay_so)}</td><td class="h">${tr(x.du_kien)}</td><td class="h">${r.du_truoc?tr(x.truoc):'–'}</td></tr>`;
+ const mx=Math.max(1,...r.ds.map(x=>Math.abs(x.nay_so-x.truoc_so))),lech=v=>{const p=Math.abs(v)/mx*50;return `<div class="lech"><i style="width:${v<0?50-p:50}%;background:none"></i><i class="${v<0?'am':''}" style="width:${p}%"></i></div>`};
+ const d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(x.g)}</td><td>${tr(x.truoc_so)}</td><td>${tr(x.nay_so)}</td><td class="${c(x)}">${dau(x.nay_so-x.truoc_so,tr)}${s?'':lech(x.nay_so-x.truoc_so)}</td><td class="${c(x)}">${tl(x.nay_so,x.truoc_so)}</td><td class="h">${pc(x.nay_so,T.nay_so)}</td><td class="h">${tr(x.du_kien)}</td><td class="h">${r.du_truoc?tr(x.truoc):'–'}</td></tr>`;
  const rows=['FMCG','FRESH'].flatMap(q=>{const l=r.ds.filter(x=>x.k===q&&(x.nay||x.truoc)).sort((a,b)=>b.nay_so-a.nay_so);return[d(S(l,q),1),...l.map(x=>d(x))]});
  const xep=r.ds.filter(x=>x.truoc_so).sort((a,b)=>(a.nay_so-a.truoc_so)-(b.nay_so-b.truoc_so)),x0=xep[0],x1=xep.at(-1);
- return (r.thieu.length?`<p class="warn">Tháng ${r.thang} còn thiếu file các ngày: ${r.thieu.join(', ')}.</p>`:'')+
- `<div class="hero"><div><p class="sub" style="margin:0">Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}</p><div class="big ${c(T)}">${tl(T.nay_so,T.truoc_so)}</div></div><p style="margin:0;font-size:17px">${x0&&x0.nay_so<x0.truoc_so?`Giảm nhiều nhất: <b>${esc(x0.g)}</b>, ${tr(x0.truoc_so-x0.nay_so)} triệu. `:''}${x1&&x1.nay_so>x1.truoc_so?`Tăng nhiều nhất: <b>${esc(x1.g)}</b>, ${tr(x1.nay_so-x1.truoc_so)} triệu.`:''}</p></div>`+
- kv([[`Tháng ${r.thang}, đến ${dm(r.den)}`,tr(T.nay)+' triệu',r.so_ngay+' ngày có số'],[`Tháng ${r.truoc}, cùng ngày`,tr(T.truoc_so)+' triệu'],[`Dự kiến cả tháng ${r.thang}`,tr(T.du_kien)+' triệu',r.du_truoc?tl(T.du_kien,T.truoc)+' so cả tháng '+r.truoc:'',cls(T.du_kien-T.truoc)]])+
+ return nhan(`Tháng ${r.thang} so với cùng ${r.so_ngay_so} ngày của tháng ${r.truoc}`,tl(T.nay_so,T.truoc_so),c(T),kv([[`Tháng ${r.thang}, đến ${dm(r.den)}`,tr(T.nay)+' triệu',r.so_ngay+' ngày có số'],[`Tháng ${r.truoc}, cùng ngày`,tr(T.truoc_so)+' triệu'],[`Dự kiến cả tháng ${r.thang}`,tr(T.du_kien)+' triệu',r.du_truoc?tl(T.du_kien,T.truoc)+' so cả tháng '+r.truoc:'',cls(T.du_kien-T.truoc)]]),`${x0&&x0.nay_so<x0.truoc_so?`Giảm nhiều nhất: <b>${esc(x0.g)}</b>, ${tr(x0.truoc_so-x0.nay_so)} triệu. `:''}${x1&&x1.nay_so>x1.truoc_so?`Tăng nhiều nhất: <b>${esc(x1.g)}</b>, ${tr(x1.nay_so-x1.truoc_so)} triệu.`:''}`)+
+ (r.thieu.length?`<p class="warn">Tháng ${r.thang} còn thiếu file các ngày: ${r.thieu.join(', ')}.</p>`:'')+
  `<h2>Từng ngành hàng</h2><p class="sub">Đơn vị triệu đồng, chưa VAT. So các ngày có số ở cả hai tháng${r.do_dang?', chưa tính '+dm(r.den)+' vì file mới '+(r.gio?'đến '+r.gio:'có một phần ngày'):''}. Dự kiến = trung bình mỗi ngày × ${r.ca_thang} ngày.</p>`+
  bang(['Ngành hàng','T'+r.truoc,'T'+r.thang,'Chênh lệch','%','~Tỷ trọng','~Dự kiến T'+r.thang,'~Cả T'+r.truoc],[...rows,d(T,1)])+giaiTrinh(r)+soSku(r);
 }
@@ -193,8 +207,8 @@ function sku(){
  const r=D.sku;if(!r)return trong('Chưa có số từng SKU','Bỏ file <b>Doanh thu chi tiết</b> (có cột Mã sản phẩm, Nhóm hàng, Thành tiền phải thu khách hàng) vào thư mục Drive. Muốn thấy SKU bán thêm theo giờ, đưa file mới trong ngày. Phần giá vốn cần file có cột <b>Tổng giá vốn</b> theo SKU, hoặc file <b>Kết quả bán Fresh</b> cho giá vốn theo ngành.')+nhomFresh();
  const ds=r.ds.filter(x=>FRESH.includes(x.g)),la=r.ds.filter(x=>x.g==='Chưa xác định'),c=ds.filter(x=>x.gv!=null),v=sum(ds,x=>x.v),cv=sum(c,x=>x.v),cg=sum(c,x=>x.gv);
  setTimeout(locSku);
- return `<div class="hero"><div><p class="sub" style="margin:0">Doanh thu SKU Fresh ngày ${dm(r.ngay)}, cập nhật ${gio(r.luc)}</p><div class="big">${tr(v)} triệu</div></div><p style="margin:0">${r.luc_truoc?`Cột "Mới bán" là phần tăng thêm từ lần trước, lúc ${gio(r.luc_truoc)}.`:'Đưa thêm file trong ngày để thấy SKU nào vừa bán thêm.'}</p></div>`+
- kv([['SKU có bán',nf(ds.filter(x=>x.v>0).length)],['Giá vốn',c.length?tr(cg)+' triệu':'Chưa có',c.length?nf(c.length)+' SKU có giá vốn':'file SKU chưa có cột Tổng giá vốn'],['DT / giá vốn',c.length?pc(cv,cg):'–'],['Lãi gộp',c.length?tr(cv-cg)+' triệu':'–',c.length?pc(cv-cg,cv)+' doanh thu':'',cls(cv-cg)]])+nhomFresh()+
+ return nhan(`Doanh thu SKU Fresh ngày ${dm(r.ngay)}, cập nhật ${gio(r.luc)}`,tr(v)+' triệu','',kv([['SKU có bán',nf(ds.filter(x=>x.v>0).length)],['Giá vốn',c.length?tr(cg)+' triệu':'Chưa có',c.length?nf(c.length)+' SKU có giá vốn':'file SKU chưa có cột Tổng giá vốn'],...(c.length?[['DT / giá vốn',pc(cv,cg)],['Lãi gộp',tr(cv-cg)+' triệu',pc(cv-cg,cv)+' doanh thu',cls(cv-cg)]]:[])]))+
+ `<p class="sub">${r.luc_truoc?`Cột "Mới bán" là phần tăng thêm từ lần trước, lúc ${gio(r.luc_truoc)}.`:'Đưa thêm file trong ngày để thấy SKU nào vừa bán thêm.'}</p>`+nhomFresh()+
  `<h2>SKU Fresh theo nhóm hàng</h2><p class="sub">Nghìn đồng. Bấm vào nhóm để xem từng SKU. Lũy kế gồm ${r.so_ngay} ngày có file trong tháng.${la.length?` Có ${la.length} SKU chưa rõ ngành (${k(sum(la,x=>x.v))}) không tính ở đây.`:''}</p>
  <div class="flt"><input id="q" type="search" placeholder="Tìm tên hoặc mã SKU" aria-label="Tìm SKU"><select id="g" aria-label="Ngành hàng"><option value="">Tất cả Fresh</option>${[...new Set(ds.map(x=>x.g))].sort().map(g=>`<option>${esc(g)}</option>`).join('')}</select><select id="s" aria-label="Sắp xếp"><option value="v">Doanh thu trong ngày</option><option value="moi">Mới bán</option><option value="lk">Lũy kế tháng</option><option value="lai">Lãi gộp</option></select></div><div id="nh"></div>`;
 }
@@ -214,24 +228,23 @@ function hm(){
  const T={g:'Tổng',dt:r.dt,h:sum(r.ds,x=>x.h),m:sum(r.ds,x=>x.m),h_nay:sum(r.ds,x=>x.h_nay),m_nay:sum(r.ds,x=>x.m_nay)},du=r.den_r===r.den;
  const d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(x.g)}</td><td>${k(x.h)}</td><td class="${mc(x.m)}">${k(x.m)}</td><td class="${mc(x.h+x.m)}">${k(x.h+x.m)}</td><td>${pc(x.h+x.m,x.dt,2)}</td><td class="h">${k(x.h_nay)}</td><td class="h">${k(x.m_nay)}</td></tr>`;
  const ds=(t,l,a)=>`<div><h2>${t}</h2>${l.length?l.slice(0,15).map(x=>`<details open style="pointer-events:none"><summary style="cursor:default"><strong style="font-weight:500">${esc(x.n)}</strong><span class="${a?mc(x.v):''}">${nf(x.v)}</span><small style="padding:0">${esc(x.g)} · ${x.lan} lần${x.nay?' · ngày '+dm(r.den)+': '+nf(x.nay):''}</small></summary></details>`).join(''):'<p class="sub">Không có.</p>'}</div>`;
- return cn(r.den)+`<div class="hero"><div><p class="sub" style="margin:0">Hủy hàng lũy kế tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big">${tr(T.h)} triệu</div></div><p style="margin:0">${NOTE} Tỉ lệ = (hủy + MMKK) / doanh thu của ngành trong cùng kỳ.${du?'':` Doanh thu ngành mới có đến ${dm(r.den_r)} nên tỉ lệ còn cao hơn thực tế.`}</p></div>`+
- kv([['Hủy / doanh thu',pc(T.h,T.dt,2)],['MMKK lũy kế',nf(T.m)+' đ',T.m<0?'dư nhiều hơn thiếu':'thiếu nhiều hơn dư',mc(T.m)],['Hủy ngày '+dm(r.den),nf(T.h_nay)+' đ',pc(T.h_nay,r.dt_nay,2)+' doanh thu ngày'],['MMKK ngày '+dm(r.den),nf(T.m_nay)+' đ']])+
+ return nhan(`Hủy hàng lũy kế tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}`,tr(T.h)+' triệu','',kv([['Hủy / doanh thu',pc(T.h,T.dt,2)],['MMKK lũy kế',nf(T.m)+' đ',T.m<0?'dư nhiều hơn thiếu':'thiếu nhiều hơn dư',mc(T.m)],['Hủy ngày '+dm(r.den),nf(T.h_nay)+' đ',pc(T.h_nay,r.dt_nay,2)+' doanh thu ngày'],['MMKK ngày '+dm(r.den),nf(T.m_nay)+' đ']]))+cn(r.den)+`<p class="sub" style="margin-top:14px">${NOTE} Tỉ lệ = (hủy + MMKK) / doanh thu của ngành trong cùng kỳ.${du?'':` Doanh thu ngành mới có đến ${dm(r.den_r)} nên tỉ lệ còn cao hơn thực tế.`}</p>`+
  `<h2>Từng ngành hàng</h2><p class="sub">Nghìn đồng, lũy kế tháng. File hủy đến ${dm(r.den_h)}, kiểm kê đến ${dm(r.den_k)}.${r.doan?` ${r.doan} mã hủy không có ngành trong file, trang đoán theo tên sản phẩm.`:''}</p>`+bang(['Ngành hàng','Hủy','MMKK','Hủy + MMKK','Tỉ lệ','~Hủy '+dm(r.den),'~MMKK '+dm(r.den)],[...r.ds.map(x=>d(x)),d(T,1)])+
  `<div class="two">${ds('Hủy nhiều nhất',r.huy)}${ds('MMKK thiếu nhiều nhất',r.mmkk.filter(x=>x.v>0),1)}</div>`;
 }
 function fm(){
  const r=D.fm;if(!r)return trong('Chưa có chính sách MMKK FMCG','Cần file CHINH_SACH_MMKK_FMCG.json và file Doanh thu theo ngành hàng trong thư mục Drive.');
  const C=r.co_kk,tn=r.trach_nhiem,ty=x=>(x*100).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%',ten=h=>h.de?'Nhóm DỄ mất':'Nhóm ÍT mất';
- const the=h=>{const p=h.quy>0?Math.max(0,h.mat)/h.quy:0;return `<div><h2>${ten(h)}</h2><p class="sub">${h.de?'Giá trị cao, nhỏ gọn, dễ mang ra khỏi siêu thị.':'Giá trị thấp, cồng kềnh, khó mang ra.'}</p>
- <div class="big ${C?(h.con<0?'dn':'up'):''}" style="font-size:32px">${nf(C?h.con:h.quy)} đ</div><p style="margin:2px 0 8px">${C?(h.con<0?'âm quỹ, phải chịu trách nhiệm':'quỹ còn lại'):'quỹ hỗ trợ, chưa trừ mất mát'}</p>
- ${C?`<div class="trk ${p>=.8?'r':''}" style="margin:0"><i style="width:${Math.min(100,p*100)}%"></i></div><p class="sub" style="margin-top:6px">Đã dùng ${pc(Math.max(0,h.mat),h.quy,0)}: mất mát ${nf(Math.max(0,h.mat))} / quỹ ${nf(h.quy)} đ${h.mat<0?' (hàng dư nhiều hơn thiếu)':''}</p>`:''}</div>`};
+ const the=h=>{const p=h.quy>0?Math.max(0,h.mat)/h.quy:0;return `<div><h3>${ten(h)}</h3><p>${h.de?'Giá trị cao, nhỏ gọn, dễ mang ra khỏi siêu thị.':'Giá trị thấp, cồng kềnh, khó mang ra.'}</p>
+ <b class="${C?(h.con<0?'dn':'up'):''}">${nf(C?h.con:h.quy)} đ</b><p>${C?(h.con<0?'âm quỹ, phải chịu trách nhiệm':'quỹ còn lại'):'quỹ hỗ trợ, chưa trừ mất mát'}</p>
+ ${C?`<div class="trk ${p>=.8?'r':''}"><i style="width:${Math.min(100,p*100)}%"></i></div><p>Đã dùng ${pc(Math.max(0,h.mat),h.quy,0)}: mất mát ${nf(Math.max(0,h.mat))} / quỹ ${nf(h.quy)} đ${h.mat<0?' (hàng dư nhiều hơn thiếu)':''}</p>`:''}</div>`};
  const con=x=>x.quy-Math.max(0,x.mat),d=(x,s)=>`<tr class="${s?'s':''}"><td>${esc(s||x.ten)}</td><td>${s?'':ty(x.ty_le)}</td><td class="h">${tr(x.dt)}</td><td>${k(x.quy)}</td><td class="${C?mc(x.mat):''}">${C?k(x.mat):'–'}</td><td class="${C?cls(con(x)):''}">${C?k(con(x)):'–'}</td><td class="h">${k(x.quy_nay)}</td><td class="h">${C?k(x.mat_nay):'–'}</td></tr>`;
  const nh=h=>{const l=h.ds.flatMap(x=>x.nhom).sort((a,b)=>b.v-a.v),mx=Math.max(1,...l.map(x=>Math.abs(x.v)));return `<div><h2>${ten(h)}: từng nhóm hàng</h2>`+(l.map(x=>`<details><summary><b>${esc(x.nh)}</b><span class="${mc(x.v)}">${nf(x.v)}</span><small>${esc(x.g)} · ngày ${dm(r.den)}: ${nf(x.nay)}</small><div class="trk ${x.v>0?'r':''}"><i style="width:${Math.abs(x.v)/mx*100}%"></i></div></summary>${bang(['SKU','SL lệch','Lũy kế','Ngày '+dm(r.den)],x.sku.map(y=>`<tr><td>${esc(y.n)}<span class="code">${esc(y.c)}</span></td><td>${y.q.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td class="${mc(y.v)}">${nf(y.v)}</td><td>${nf(y.nay)}</td></tr>`))}</details>`).join('')||'<p class="sub">Không có chênh lệch.</p>')+'</div>'};
  const [a,b]=r.hai;
- return (C?cn(r.den):`<p class="warn"><b>Chưa có kiểm kê FMCG.</b> Các file kiểm kê đã có chỉ gồm ngành Fresh nên mới tính được quỹ hỗ trợ đến ${dm(r.den)}. Cuối ngày bỏ file Kiểm kê chi tiết có ngành FMCG vào thư mục Drive để biết đã dùng bao nhiêu quỹ.</p>`)+
- `<div class="hero"><div><p class="sub" style="margin:0">${C?'Trách nhiệm TKCX':'Quỹ hỗ trợ rủi ro'} tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}</p><div class="big ${C?(tn>0?'dn':'up'):''}">${nf(C?tn:a.quy+b.quy)} đ</div></div><p style="margin:0">${C?(tn>0?'Tổng phần âm quỹ của từng nhóm. ':'Cả hai nhóm còn trong quỹ. '):''}Quỹ trách nhiệm = tỷ lệ hỗ trợ × doanh thu − ${ty(r.he_so)} × giá bán hàng mất. Hai nhóm không cấn trừ cho nhau, quỹ tính theo tháng, không cộng dồn, trách nhiệm không ràng max.</p></div>`+
+ return nhan(`${C?'Trách nhiệm TKCX':'Quỹ hỗ trợ rủi ro'} tháng ${+r.den.slice(5,7)}, đến ${dm(r.den)}`,nf(C?tn:a.quy+b.quy)+' đ',C?(tn>0?'dn':'up'):'',`<div class="quy">${the(a)}${the(b)}</div>`,C?(tn>0?'Tổng phần âm quỹ của từng nhóm.':'Cả hai nhóm còn trong quỹ.'):'')+
+ (C?cn(r.den):`<p class="warn"><b>Chưa có kiểm kê FMCG.</b> Các file kiểm kê đã có chỉ gồm ngành Fresh nên mới tính được quỹ hỗ trợ đến ${dm(r.den)}. Cuối ngày bỏ file Kiểm kê chi tiết có ngành FMCG vào thư mục Drive để biết đã dùng bao nhiêu quỹ.</p>`)+
  (C&&r.den_r!==r.den?`<p class="warn">Doanh thu ngành mới có đến ${dm(r.den_r)} nên quỹ đang thấp hơn thực tế.</p>`:'')+
- `<div class="two">${the(a)}${the(b)}</div>`+
+ `<p class="sub" style="margin-top:14px">Quỹ trách nhiệm = tỷ lệ hỗ trợ × doanh thu − ${ty(r.he_so)} × giá bán hàng mất. Hai nhóm không cấn trừ cho nhau, quỹ tính theo tháng, không cộng dồn, trách nhiệm không ràng max.</p>`+
  `<h2>Quỹ theo chính sách</h2><p class="sub">Nghìn đồng, riêng doanh thu tính triệu đồng. Mất mát dương là thiếu, âm là dư.${r.thieu_nhom?' File doanh thu chưa có cột Nhóm hàng, nên doanh thu Xúc xích và Nước yến đang nằm trong "Các sản phẩm còn lại".':''} Mỹ phẩm và Làm đẹp lấy doanh thu ngành Chăm sóc cá nhân.</p>`+
  bang(['Nhóm','Tỷ lệ','~Doanh thu','Quỹ hỗ trợ','Mất mát','Còn lại','~Quỹ '+dm(r.den),'~Mất mát '+dm(r.den)],r.hai.flatMap(h=>[d(h,ten(h)),...h.ds.map(x=>d(x))]))+
  (C?`<div class="two">${nh(a)}${nh(b)}</div><p class="sub">Danh sách nhóm hàng và SKU hiện giá bán đầy đủ, chưa nhân ${ty(r.he_so)}.</p>`:'');
@@ -244,13 +257,13 @@ function mo(){
 }
 /* Vẽ tab đang xem ra ảnh: đọc vị trí từng khối và từng chữ trên trang rồi vẽ lại lên canvas */
 function veAnh(M){
- const R=M.getBoundingClientRect(),le=M.id==='main'?0:16,W=Math.ceil(R.width)+2*le,H0=104,H=Math.ceil(R.height)+H0+le,g=getComputedStyle;
+ const R=M.getBoundingClientRect(),le=M.id==='main'?0:16,W=Math.ceil(R.width)+2*le,H0=104,H=Math.ceil(R.height)+H0+2*le,g=getComputedStyle;
  const S=Math.min(3,Math.sqrt(16e6/(W*H)),16000/H),cv=document.createElement('canvas');cv.width=Math.floor(W*S);cv.height=Math.floor(H*S);
- const x=cv.getContext('2d'),trongSuot=c=>c==='transparent'||/, 0\)$|\/ 0\)$/.test(c),F="'Be Vietnam Pro',system-ui,sans-serif";
+ const x=cv.getContext('2d'),trongSuot=c=>c==='transparent'||/^rgba.*, 0\)$|\/ 0\)$/.test(c),F="'Be Vietnam Pro',system-ui,sans-serif";
  x.scale(S,S);x.fillStyle=g(document.body).backgroundColor;x.fillRect(0,0,W,H);
  x.fillStyle='#00703a';x.fillRect(0,0,W,92);x.fillStyle='#fff';
- x.font='700 20px '+F;x.fillText('Báo cáo cửa hàng '+D.st,16,30);x.font='600 15px '+F;x.fillText(tab()[1],16,54);x.font='400 13px '+F;x.fillText($('luc').textContent,16,76,W-32);
- const an=e=>{const d=e.closest('details:not([open])');return d&&!e.closest('summary')},X=v=>v-R.left+le,Y=v=>v-R.top+H0;
+ x.font="700 27px 'Barlow Condensed',"+F;x.fillText('Báo cáo cửa hàng '+D.st,16,30);x.font='600 15px '+F;x.fillText(tab()[1],16,54);x.font='400 13px '+F;x.fillText($('luc').textContent,16,76,W-32);
+ const an=e=>{const d=e.closest('details:not([open])');return d&&!e.closest('summary')},X=v=>v-R.left+le,Y=v=>v-R.top+H0+le;
  for(const e of M.querySelectorAll('*')){
   const r=e.getBoundingClientRect();if(!r.width||!r.height||an(e))continue;const c=g(e);
   if(!trongSuot(c.backgroundColor)){x.fillStyle=c.backgroundColor;x.beginPath();x.roundRect(X(r.left),Y(r.top),r.width,r.height,['TopLeft','TopRight','BottomRight','BottomLeft'].map(k=>Math.min(parseFloat(c['border'+k+'Radius'])||0,r.width/2,r.height/2)));x.fill()}
@@ -281,7 +294,7 @@ $('main').addEventListener('click',e=>{const b=e.target.closest('#chupGt');if(b)
 $('ovL').onclick=async()=>{try{await taiVe.save({filename:anh.ten,data:anh});$('ovN').textContent='Đã lưu '+anh.ten}catch(e){$('ovN').textContent=e?.code==='declined'?'Bạn đã hủy lưu ảnh.':'Máy này chưa cho tải về. Hãy nhấn giữ vào ảnh để lưu.'}};
 $('ovX').onclick=()=>$('ov').close();
 $('nav').innerHTML=TAB.map(t=>`<button role="tab" type="button" data-t="${t[0]}">${t[1]}</button>`).join('');
-$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&D){location.hash=b.dataset.t;mo()}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&D){history.replaceState(null,'','#'+b.dataset.t);mo();const y=$('main').offsetTop-$('nav').offsetHeight;if(scrollY>y)scrollTo(0,y)}};
 addEventListener('hashchange',()=>D&&mo());
 const hien=(j,giu)=>{
  if(giu&&document.activeElement?.closest?.('.gt')){gtSau=()=>hien(j,giu);return}/* đang gõ thì chờ gõ xong mới vẽ lại */
