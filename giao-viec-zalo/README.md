@@ -21,9 +21,9 @@ Biến không bắt buộc: `APP_URL` (khi dùng tên miền riêng), `ZALO_BOT_
 ## Bắt đầu dùng
 
 1. Quản lý mở web, nhập tên và mã thiết lập.
-2. Vào **Kết nối**, thêm thành viên, gửi riêng cho từng người liên kết đăng nhập của họ.
-3. Mỗi người vào **Kết nối**, bấm **Lấy mã ghép**, nhắn riêng cho bot `mã ABC123`.
-4. Thêm bot vào nhóm, quản lý nhắn `@Tên bot dùng nhóm này`.
+2. Vào **Nhóm và Zalo**, thêm thành viên, gửi riêng cho từng người liên kết đăng nhập của họ.
+3. Mỗi người vào **Nhóm và Zalo**, bấm **Lấy mã ghép**, nhắn riêng cho bot `mã ABC123`.
+4. Trong Zalo Bot Creator, mở bot, bấm **Mời Bot vào nhóm** và gửi liên kết vào nhóm; trưởng nhóm bấm xác nhận. Quản lý nhắn `@Tên bot dùng nhóm này`.
 
 ## Quy tắc
 

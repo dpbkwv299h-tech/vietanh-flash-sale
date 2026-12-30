@@ -83,7 +83,8 @@ api.get("/du-lieu", async (req, res) => {
   const [n, v] = await Promise.all([
     pool.query("SELECT id, ten, vai, hoat_dong, zalo_id IS NOT NULL AS zalo, zalo_chat IS NOT NULL AS nhan_rieng FROM nguoi ORDER BY id"),
     pool.query(`SELECT v.id, v.ten, v.nguoi_id, v.han, v.trang_thai, v.tien_do, v.buoc, v.vong, v.nop_luc, v.xong_luc,
-      (SELECT count(*)::int FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong) AS so_anh
+      (SELECT count(*)::int FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong) AS so_anh,
+      (SELECT a.id FROM anh a WHERE a.viec_id=v.id AND a.vong=v.vong ORDER BY a.luc LIMIT 1) AS anh_bia
       FROM viec v WHERE NOT huy AND (trang_thai<3 OR xong_luc>now()-interval '30 days') ORDER BY han`)]);
   res.json({ toi: { id: req.toi.id, ten: req.toi.ten, vai: req.toi.vai }, nguoi: n.rows, viec: v.rows });
 });

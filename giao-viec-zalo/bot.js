@@ -36,7 +36,7 @@ export async function nhanTin(body) {
     if (s.het < Date.now()) { s.n = 0; s.het = Date.now() + 36e5; }
     if (s.n >= 10) return;
     const n = nguoi.find(x => x.ma_zalo === l.ma);
-    if (!n) { s.n++; sai.set(zid, s); return traLoi("Mã không đúng hoặc đã dùng. Mở app, vào Kết nối để lấy mã mới."); }
+    if (!n) { s.n++; sai.set(zid, s); return traLoi("Mã không đúng hoặc đã dùng. Mở app, vào Nhóm và Zalo để lấy mã mới."); }
     await tx(async c => {
       await c.query("UPDATE nguoi SET zalo_id=NULL, zalo_chat=NULL WHERE zalo_id=$1", [zid]);
       await c.query("UPDATE nguoi SET zalo_id=$2, zalo_chat=$3, ma_zalo=NULL WHERE id=$1", [n.id, zid, nhom ? null : chat]);
@@ -44,7 +44,7 @@ export async function nhanTin(body) {
     });
     return;
   }
-  if (!toi) return traLoi("Bạn chưa ghép Zalo. Mở app, vào Kết nối để lấy mã, rồi nhắn cho bot: mã ABC123");
+  if (!toi) return traLoi("Bạn chưa ghép Zalo. Mở app, vào Nhóm và Zalo để lấy mã, rồi nhắn cho bot: mã ABC123");
 
   let id = l.id;
   try {
