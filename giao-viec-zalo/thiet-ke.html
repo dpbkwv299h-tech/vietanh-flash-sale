@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Giao việc nhóm Zalo</title>
+<meta name="claude:search" content="Bản thiết kế bấm thử của app giao việc cho nhóm qua Zalo. Người xem giao việc, cập nhật tiến độ, duyệt kết quả trên bảng bốn cột và nhắn lệnh trong khung chat Zalo mô phỏng; hai bên đồng bộ. Có trang theo dõi từng người và danh sách kết nối cần có. Giao diện xanh dương, giống bảng kanban kiểu Trello.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1020);--ink:light-dark(#0c1330,#edf1ff);--mut:light-dark(#535c78,#a5afcd);--pane:light-dark(#e9f0ff,#141c36);--card:light-dark(#fff,#1e2848);--line:light-dark(#c9d5f0,#34406a);--blue:#0b55e0;--link:light-dark(#0b4fd0,#8db4ff);--red:light-dark(#c4162a,#ff8b93);--chat:light-dark(#dbe6fb,#101831);--me:light-dark(#c5dcff,#1d428c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:500}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+input,select{border:1px solid var(--line);background:var(--card);padding:0 12px;width:100%}
+:focus-visible{outline:3px solid #ff9d2e;outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:18px max(3vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0;font-weight:700}
+.role{display:flex;align-items:center;gap:10px;font-size:14px}.role select{width:auto;background:#fff;color:#0c1330;border:0}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav button{background:none;border:0;color:#fff;border-radius:8px 8px 0 0;flex:none;outline-offset:-4px}nav button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding:18px max(3vw,16px) 40px;max-width:1500px;margin:auto}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 170px auto auto;gap:8px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.col{background:var(--pane);border-radius:10px;padding:10px;min-height:120px}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px}h3{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between}
+.task{display:block;width:100%;text-align:start;padding:11px;margin-bottom:8px;font-weight:400;font-size:14px;line-height:1.4}
+.task b{display:block;font-weight:600;font-size:15px}.task:hover{border-color:var(--blue)}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}.mut{color:var(--mut)}.late{color:var(--red);font-weight:600}
+.track{display:block;height:7px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.track i{display:block;height:100%;background:var(--blue)}
+.phone{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--chat);display:flex;flex-direction:column;height:680px;position:sticky;top:12px}
+.ph{background:var(--blue);color:#fff;padding:11px 15px;line-height:1.35}.ph small{display:block;font-size:13px}
+.log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{background:var(--card);border-radius:10px;padding:8px 11px;font-size:14px;max-width:88%;align-self:flex-start;white-space:pre-line;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--me)}.msg small{display:block;font-size:13px;color:var(--mut)}.msg.me small{color:inherit}
+.msg button{min-height:44px;border:0;background:none;color:var(--link);padding:0;font-size:14px;text-decoration:underline}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0}.chips button{flex:none;font-size:14px}
+.send{display:flex;gap:6px;padding:8px 10px 10px}
+.note{font-size:14px;color:var(--mut);margin:14px 0 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--pane);border-radius:10px;margin:14px 0 26px}.stats div{padding:16px}.stats b{display:block;font-size:34px;line-height:1.1}
+.who{display:grid;grid-template-columns:150px minmax(0,1fr) 190px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.who .track{height:22px;margin:0;display:flex}.who .track i+i{background:#79a8ff}.who .track i.lt{background:#d9263b}
+.conn{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:6px 22px;padding:15px 0;border-top:1px solid var(--line)}.conn p{margin:0;font-size:15px}.conn b{font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin:16px 0 30px}.flow div{background:var(--blue);color:#fff;padding:15px;border-radius:10px;position:relative;font-size:14px}.flow b{display:block;font-size:17px}.flow div+div::before{content:"⇄";position:absolute;left:-23px;top:50%;translate:0 -50%;color:var(--ink);font-size:20px}
+section h2:not(:first-child){margin-top:32px}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(540px,calc(100vw - 24px));padding:20px;max-height:90vh}dialog::backdrop{background:#071033aa}
+dialog label{display:block;font-size:14px;font-weight:500;margin-top:12px}dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.check{display:flex!important;gap:10px;align-items:center;min-height:44px;margin:0!important;font-size:15px!important;font-weight:400!important}.check input{width:20px;min-height:20px;accent-color:var(--blue)}
+input[type=range]{padding:0;accent-color:var(--blue)}
+.hist{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.hist li{padding:5px 0;border-top:1px solid var(--line)}
+#toast{position:fixed;bottom:16px;left:50%;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:9;width:max-content;max-width:calc(100vw - 24px);font-size:14px}#toast button{background:none;color:inherit;border-color:currentColor}
+#tabZalo{display:none}
+@media(max-width:1050px){.split{display:block}#tabZalo{display:block}.phone{position:static;height:min(680px,78vh);max-width:480px;margin:auto}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.cols{grid-template-columns:minmax(0,1fr)}.col{min-height:0}.bar{grid-template-columns:1fr 1fr}.bar input{grid-column:1/-1}.bar select{grid-column:1/-1}.stats{grid-template-columns:1fr 1fr}.who{grid-template-columns:1fr auto;gap:8px}.who .track{grid-column:1/-1;grid-row:2}.conn{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.flow div+div::before{content:"⇅";left:50%;top:-14px;translate:-50% -50%}nav button{padding:0 11px}}
+</style></head><body>
+<header><div class="top"><h1>Giao việc nhóm</h1><label class="role" for="role">Xem với vai <select id="role"></select></label></div>
+<nav aria-label="Các trang"><button data-v="bang-viec">Bảng việc</button><button data-v="zalo" id="tabZalo">Zalo</button><button data-v="theo-doi">Theo dõi</button><button data-v="ket-noi">Kết nối</button></nav></header>
+<main>
+<div class="split" id="work">
+ <section id="board"><div class="bar"><input id="q" type="search" placeholder="Tìm việc" aria-label="Tìm việc"><select id="fil" aria-label="Lọc theo người"></select><button id="reset">Đặt lại mẫu</button><button class="main" id="add">Giao việc</button></div><div class="cols" id="cols"></div>
+ <p class="note">Tên người và công việc là dữ liệu mẫu, chỉ lưu trong trình duyệt này. Chưa có tin nào được gửi qua Zalo thật.</p></section>
+ <aside class="phone" id="phone" aria-label="Khung chat Zalo mô phỏng"><div class="ph"><b>Nhóm cửa hàng</b><small>Mô phỏng chat Zalo, 6 thành viên gồm bot</small></div><div class="log" id="log" tabindex="0"></div><div class="chips" id="chips"></div><form class="send" id="send"><input id="txt" autocomplete="off" aria-label="Tin nhắn" placeholder="@Bot xong 12"><button class="main">Gửi</button></form></aside>
+</div>
+<section id="track" hidden></section>
+<section id="conn" hidden>
+<h2>Bốn phần nối với nhau</h2>
+<div class="flow"><div><b>Nhóm Zalo</b>Nhân viên nhận việc, nhắn tiến độ</div><div><b>Zalo Bot</b>Chuyển tin hai chiều qua webhook</div><div><b>Máy chủ Railway</b>Xử lý lệnh, nhắc hạn, phân quyền</div><div><b>PostgreSQL</b>Lưu người, việc, lịch sử</div></div>
+<h2>Cần ngay để chạy</h2><div id="c1"></div><h2>Thêm khi nhóm lớn hơn</h2><div id="c2"></div></section>
+</main>
+<dialog id="dlg" aria-labelledby="dh"></dialog><div id="toast" role="status" hidden></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),H=36e5,
+P=['Lan','Minh','Hoa','Tuấn','Vy'],BOSS='Lan',ST=['Mới giao','Đang làm','Chờ duyệt','Hoàn thành'],KEY='giaoviec1';
+const at=(d,h)=>{const x=new Date;x.setDate(x.getDate()+d);x.setHours(h,0,0,0);return +x};
+const seed=()=>{const T=(id,t,w,due,s,p,c=[],hi='')=>({id,t,w,due,s,p,c:c.map(([n,d])=>({n,d})),h:[{by:BOSS,x:'Giao việc cho '+w,at:Date.now()-26*H},...(hi?[{by:w,x:hi,at:Date.now()-2*H}]:[])]});
+return{role:BOSS,next:19,done:0,tasks:[T(11,'Kiểm kê hàng khô kệ A',"Minh",at(-1,17),1,50,[['Đếm kệ A1',1],['Đếm kệ A2',0]],'Báo tiến độ 50%'),T(12,'Trưng bày đảo khuyến mãi','Hoa',at(1,11),1,75,[['Dọn đảo cũ',1],['Xếp hàng',1],['Gắn bảng giá',1],['Chụp ảnh',0]],'Báo tiến độ 75%'),T(13,'Đổi bảng giá rau củ','Tuấn',at(1,9),0,0),T(14,'Vệ sinh tủ mát số 2','Vy',at(0,8),2,100,[],'Báo xong, chờ duyệt'),T(15,'Lập danh sách hàng cận hạn','Minh',at(2,17),0,0),T(16,'Nhận hàng chuyến sáng','Tuấn',at(-1,8),3,100,[],'Báo xong'),T(17,'Gọi khách nhận đơn đặt trước','Hoa',at(0,8),3,100,[],'Báo xong'),T(18,'Kiểm tra hạn dùng sữa','Vy',at(2,12),1,25,[],'Báo tiến độ 25%')],
+log:[{f:'Bot',x:'Việc mới #12: Trưng bày đảo khuyến mãi\nNgười làm: @Hoa',id:12},{f:'Hoa',x:'@Bot 12 75%'},{f:'Bot',x:'Đã ghi #12 đạt 75%.'},{f:'Vy',x:'@Bot xong 14'},{f:'Bot',x:'#14 Vệ sinh tủ mát số 2 đã xong. @Lan duyệt giúp.',id:14},{f:'Bot',x:'Nhắc việc trễ hạn: #11 Kiểm kê hàng khô kệ A\nNgười làm: @Minh',id:11}]}};
+let S,view='bang-viec',undo=null,tm;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const late=t=>t.s<2&&t.due<Date.now(),fmt=d=>new Date(d).toLocaleString('vi-VN',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}),
+bot=(x,id)=>S.log.push({f:'Bot',x,id}),find=i=>S.tasks.find(t=>t.id==i),hist=(t,x)=>t.h.push({by:S.role,x,at:Date.now()});
+const toast=(m,u)=>{undo=u;$('toast').innerHTML=esc(m)+(u?'<button id="un">Hoàn tác</button>':'');$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,6000)};
+const change=(m,fn)=>{const old=JSON.stringify(S);fn();save();draw();toast(m,old)};
+// Quy tắc: chỉ quản lý giao và duyệt; chỉ người làm cập nhật tiến độ
+const prog=(t,p)=>{t.p=p;t.s=p>=100?2:p>0?1:t.s;hist(t,p>=100?'Báo xong, chờ duyệt':`Báo tiến độ ${p}%`);bot(p>=100?`#${t.id} ${t.t} đã xong. @${BOSS} duyệt giúp.`:`Đã ghi #${t.id} đạt ${p}%.`,p>=100?t.id:0)};
+const give=(t,w,due,c)=>{const n={id:S.next++,t,w,due,s:0,p:0,c,h:[{by:S.role,x:'Giao việc cho '+w,at:Date.now()}]};S.tasks.push(n);bot(`Việc mới #${n.id}: ${t}\nNgười làm: @${w}\nHạn: ${fmt(due)}`,n.id)};
+const approve=t=>{t.s=3;hist(t,'Duyệt hoàn thành');bot(`${BOSS} đã duyệt #${t.id} ${t.t}. Cảm ơn @${t.w}.`)};
+const back=t=>{t.s=1;t.p=75;t.c.forEach(c=>c.d=0);if(t.c.length)t.p=0;hist(t,'Trả lại để làm tiếp');bot(`#${t.id} cần làm tiếp. @${t.w} xem lại giúp.`,t.id)};
+function cmd(raw){S.log.push({f:S.role,x:raw});if(!/@bot/i.test(raw))return;const x=raw.replace(/@bot/i,'').trim();let m,t;
+ if(m=x.match(/^giao\s+@?(\S+)\s+(.+)$/i)){if(S.role!==BOSS)return bot(`Chỉ ${BOSS} được giao việc.`);const w=P.find(p=>p.toLowerCase()===m[1].toLowerCase());if(!w)return bot(`Không thấy "${m[1]}" trong nhóm.`);let title=m[2],due=at(1,17),z=title.match(/\s+(\d{1,2})[h:](\d{2})?$/i);if(z&&+z[1]<24&&+(z[2]||0)<60){const d=new Date;d.setHours(+z[1],+(z[2]||0),0,0);if(d<Date.now())d.setDate(d.getDate()+1);due=+d;title=title.slice(0,z.index)}return give(title,w,due,[])}
+ if(/^việc/i.test(x)){const l=S.tasks.filter(t=>t.w===S.role&&t.s<3);return bot(l.length?`Việc của ${S.role}:\n`+l.map(t=>`#${t.id} ${t.t}, ${t.p}%${late(t)?', trễ hạn':''}`).join('\n'):`${S.role} không còn việc nào.`)}
+ let p;if(m=x.match(/^xong\s+#?(\d+)$/i))p=100;else if(m=x.match(/^nhận\s+#?(\d+)$/i))p=0;else if(m=x.match(/^#?(\d+)\s+(\d{1,3})\s*%?$/))p=Math.min(100,+m[2]);else if(m=x.match(/^duyệt\s+#?(\d+)$/i))p=-1;
+ if(!m)return bot('Lệnh dùng được:\ngiao @Tên nội dung 17h\nnhận 12\n12 60%\nxong 12\nduyệt 12\nviệc của tôi');
+ t=find(m[1]);if(!t)return bot(`Không có việc #${m[1]}.`);
+ if(p<0)return S.role!==BOSS?bot(`Chỉ ${BOSS} được duyệt.`):t.s!==2?bot(`#${t.id} chưa ở bước chờ duyệt.`):approve(t);
+ if(t.w!==S.role)return bot(`#${t.id} là việc của ${t.w}.`);if(t.s>1)return bot(`#${t.id} đã ở bước ${ST[t.s].toLowerCase()}.`);
+ if(!p){t.s=1;hist(t,'Nhận việc');return bot(`${t.w} đã nhận #${t.id}.`)}if(p===100)t.c.forEach(c=>c.d=1);prog(t,p)}
+function draw(){
+ $('role').innerHTML=P.map(p=>`<option ${p===S.role?'selected':''} value="${p}">${p}${p===BOSS?', quản lý':', nhân viên'}</option>`).join('');
+ const f=$('fil').value,q=$('q').value.trim().toLowerCase();$('fil').innerHTML='<option value="">Cả nhóm</option>'+P.map(p=>`<option ${p===f?'selected':''}>${p}</option>`).join('');
+ const L=S.tasks.filter(t=>(!f||t.w===f)&&(!q||(t.t+' #'+t.id).toLowerCase().includes(q))).sort((a,b)=>a.due-b.due);
+ $('cols').innerHTML=ST.map((s,i)=>{const l=L.filter(t=>t.s===i);return`<div class="col"><h3>${s}<span>${l.length}</span></h3>${l.map(t=>`<button class="task" data-id="${t.id}"><b>${esc(t.t)}</b><span class="row"><span>${t.w}</span><span class="mut">#${t.id}</span></span><span class="${late(t)?'late':'mut'}">${late(t)?'Trễ hạn, ':''}${fmt(t.due)}</span>${i&&i<3?`<span class="track" role="img" aria-label="${t.p}%"><i style="width:${t.p}%"></i></span>`:''}</button>`).join('')||'<span class="mut">Không có việc</span>'}</div>`}).join('');
+ $('add').hidden=S.role!==BOSS;
+ $('log').innerHTML=S.log.slice(-60).map(m=>`<div class="msg ${m.f===S.role?'me':''}"><small>${m.f==='Bot'?'Bot giao việc':m.f}</small>${esc(m.x)}${m.id?`<br><button data-id="${m.id}">Mở việc #${m.id}</button>`:''}</div>`).join('');$('log').scrollTop=1e6;
+ const mine=S.tasks.filter(t=>t.w===S.role&&t.s<2)[0],wait=S.tasks.find(t=>t.s===2);
+ $('chips').innerHTML=(S.role===BOSS?[...(wait?['@Bot duyệt '+wait.id]:[]),'@Bot giao @Minh Dọn kho 17h']:mine?[`@Bot nhận ${mine.id}`,`@Bot ${mine.id} 60%`,`@Bot xong ${mine.id}`,'@Bot việc của tôi']:['@Bot việc của tôi']).map(c=>`<button data-c="${c}">${c}</button>`).join('');
+ const n=x=>S.tasks.filter(x).length,open=n(t=>t.s<3),l8=n(late),max=Math.max(1,...P.map(p=>n(t=>t.w===p)));
+ $('track').innerHTML=`<h2>${l8?`${l8} việc đang trễ hạn`:'Không có việc trễ hạn'}</h2><div class="stats"><div><b>${S.tasks.length}</b>Tổng việc</div><div><b>${open}</b>Chưa xong</div><div><b>${n(t=>t.s===2)}</b>Chờ duyệt</div><div><b>${Math.round(n(t=>t.s===3)/S.tasks.length*100)}%</b>Đã hoàn thành</div></div><h2>Khối lượng từng người</h2>${P.filter(p=>p!==BOSS||n(t=>t.w===p)).map(p=>{const a=n(t=>t.w===p),d=n(t=>t.w===p&&t.s===3),l=n(t=>t.w===p&&late(t));return`<div class="who"><b>${p}</b><span class="track" role="img" aria-label="${d} xong, ${a-d-l} đang mở, ${l} trễ"><i style="width:${d/max*100}%"></i><i style="width:${(a-d-l)/max*100}%"></i><i class="lt" style="width:${l/max*100}%"></i></span><span>${d} xong, ${a-d-l} đang mở${l?`, <span class="late">${l} trễ</span>`:''}</span></div>`}).join('')}`;
+ show()}
+function show(){for(const b of document.querySelectorAll('nav button'))b.ariaCurrent=b.dataset.v===view?'page':null;const w=innerWidth>1050;$('work').hidden=!['bang-viec','zalo'].includes(view);$('board').hidden=!w&&view==='zalo';$('phone').hidden=!w&&view!=='zalo';$('track').hidden=view!=='theo-doi';$('conn').hidden=view!=='ket-noi';if(!$('phone').hidden)$('log').scrollTop=1e6}
+function route(){const h=location.hash.slice(1);view=['bang-viec','zalo','theo-doi','ket-noi'].includes(h)?h:'bang-viec';show()}
+function detail(id){const t=find(id);if(!t)return;const own=t.w===S.role&&t.s<2,boss=S.role===BOSS;
+ $('dlg').innerHTML=`<h2 id="dh">${esc(t.t)}</h2><p class="mut" style="margin:0">#${t.id}, ${t.w} làm, ${ST[t.s].toLowerCase()}</p><p class="${late(t)?'late':''}">Hạn ${fmt(t.due)}${late(t)?', đã trễ':''}</p>${t.c.map((c,i)=>`<label class="check"><input type="checkbox" id="ck${i}" data-k="${i}" ${c.d?'checked':''} ${own?'':'disabled'}>${esc(c.n)}</label>`).join('')}${own&&!t.c.length?`<label for="rg">Tiến độ <output id="ro">${t.p}%</output></label><input type="range" id="rg" min="0" max="100" step="5" value="${t.p}">`:`<span class="track"><i style="width:${t.p}%"></i></span><p style="margin:4px 0">${t.p}%</p>`}
+ <div class="acts">${own&&!t.s?'<button data-a="take">Nhận việc</button>':''}${own&&!t.c.length?'<button data-a="prog">Lưu tiến độ</button>':''}${own?'<button class="main" data-a="done">Báo xong</button>':''}${boss&&t.s===2?'<button class="main" data-a="ok">Duyệt</button><button data-a="back">Trả lại</button>':''}${boss&&t.s<2?'<button data-a="ping">Nhắc qua Zalo</button><button data-a="edit">Sửa việc</button>':''}<button data-a="x">Đóng</button></div>
+ <h3 style="margin:20px 0 0">Lịch sử</h3><ul class="hist">${t.h.slice().reverse().map(h=>`<li>${h.by}: ${esc(h.x)} <span class="mut">${fmt(h.at)}</span></li>`).join('')}</ul>`;
+ $('dlg').dataset.id=id;if(!$('dlg').open)$('dlg').showModal()}
+function form(t){const d=new Date(t?t.due:at(1,17)),z=n=>String(n).padStart(2,0);$('dlg').innerHTML=`<form id="nf"><h2 id="dh">${t?'Sửa việc #'+t.id:'Giao việc mới'}</h2><label for="ft">Việc cần làm</label><input id="ft" required maxlength="120" value="${esc(t?.t||'')}"><div class="two"><div><label for="fw">Người làm</label><select id="fw">${P.map(p=>`<option ${p===(t?.w||'Minh')?'selected':''}>${p}</option>`).join('')}</select></div><div><label for="fd">Hạn hoàn thành</label><input id="fd" type="datetime-local" required value="${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}"></div></div>${t?'':'<label for="fc">Các bước, cách nhau bằng dấu phẩy (không bắt buộc)</label><input id="fc" placeholder="Dọn kệ, xếp hàng, chụp ảnh">'}<div class="acts"><button class="main">${t?'Lưu':'Giao và báo Zalo'}</button><button type="button" data-a="x">Hủy</button></div></form>`;
+ $('dlg').dataset.id=t?.id||'';if(!$('dlg').open)$('dlg').showModal();$('ft').focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=$('dlg'),t=find(D.dataset.id);
+ if(b.dataset.v){location.hash=b.dataset.v;view=b.dataset.v;show()}else if(b.dataset.id)detail(+b.dataset.id);else if(b.dataset.c){$('txt').value=b.dataset.c;$('txt').focus()}
+ else if(b.id==='add')form();else if(b.id==='reset')change('Đã đặt lại dữ liệu mẫu',()=>S=seed());else if(b.id==='un'){S=JSON.parse(undo);save();draw();$('toast').hidden=true}
+ else if(b.dataset.a){const a=b.dataset.a;if(a==='edit')return form(t);if(a==='prog'){const v=+$('rg').value;change(v>=100?'Đã báo xong':'Đã lưu tiến độ',()=>prog(t,v))}
+ if(a==='take')change('Đã nhận việc',()=>{t.s=1;hist(t,'Nhận việc');bot(`${t.w} đã nhận #${t.id}.`)});if(a==='done')change('Đã báo xong, chờ duyệt',()=>{t.c.forEach(c=>c.d=1);prog(t,100)});if(a==='ok')change('Đã duyệt',()=>approve(t));if(a==='back')change('Đã trả lại việc',()=>back(t));
+ if(a==='ping')change('Đã gửi lời nhắc vào khung chat mẫu',()=>{hist(t,'Nhắc việc');bot(`Nhắc việc #${t.id}: ${t.t}\n@${t.w}, hạn ${fmt(t.due)}`,t.id)});D.close()}});
+$('dlg').addEventListener('input',e=>{if(e.target.id==='rg')$('ro').textContent=e.target.value+'%'});
+$('dlg').addEventListener('change',e=>{const k=e.target.dataset.k;if(k===undefined)return;const t=find($('dlg').dataset.id);change('Đã cập nhật bước',()=>{t.c[k].d=e.target.checked;const p=Math.round(t.c.filter(c=>c.d).length/t.c.length*100);prog(t,p)});detail(t.id);$('ck'+k)?.focus()});
+$('dlg').addEventListener('submit',e=>{e.preventDefault();const n=$('ft').value.trim(),w=$('fw').value,d=+new Date($('fd').value),t=find($('dlg').dataset.id);if(!n)return;change(t?'Đã lưu việc':'Đã giao việc',()=>{if(t){Object.assign(t,{t:n,w,due:d});hist(t,'Sửa việc');bot(`#${t.id} vừa được sửa: ${n}\nNgười làm: @${w}\nHạn: ${fmt(d)}`,t.id)}else give(n,w,d,$('fc').value.split(',').map(x=>x.trim()).filter(Boolean).map(n=>({n,d:0})))});$('dlg').close()});
+$('send').addEventListener('submit',e=>{e.preventDefault();const x=$('txt').value.trim();if(!x)return;$('txt').value='';cmd(x);save();draw()});
+$('role').addEventListener('change',e=>{S.role=e.target.value;save();draw()});$('q').addEventListener('input',draw);$('fil').addEventListener('change',draw);addEventListener('resize',show);addEventListener('hashchange',route);
+const C=l=>l.map(([a,b,c])=>`<div class="conn"><b>${a}</b><p>${b}</p><p class="mut">${c}</p></div>`).join('');
+$('c1').innerHTML=C([['Zalo Bot Platform','Gửi việc mới, nhắc hạn và nhận tin báo tiến độ từ nhóm.','Bạn tạo bot bằng tài khoản Zalo và lấy Bot Token. Gói miễn phí được ghi nhận 50 người dùng, 3.000 tin mỗi tháng.'],['Railway','Chạy web, webhook và lịch nhắc việc.','Tạo dịch vụ riêng, tách khỏi trang Flash Sale đang chạy.'],['PostgreSQL','Lưu thành viên, việc, tiến độ và lịch sử.','Tạo ngay trong Railway.'],['GitHub','Lưu mã nguồn, tự triển khai khi có bản mới.','Đã có kho mã hiện tại; nên tách kho riêng cho app này.']]);
+$('c2').innerHTML=C([['Zalo OA gói Tăng trưởng','Dùng tên và nhóm chat chính thức của tổ chức khi vượt 50 người.','Cần OA đã xác thực. Giá tham khảo 2.500.000đ mỗi năm.'],['Tin ZBS (tên cũ ZNS)','Nhắc việc khẩn theo số điện thoại.','Cần OA và mẫu tin được Zalo duyệt; tính phí từng tin.'],['Zalo Mini App','Mở bảng việc ngay trong Zalo, đăng nhập bằng tài khoản Zalo.','Cần đăng ký và qua xét duyệt.'],['Kho ảnh (Cloudflare R2)','Lưu ảnh nghiệm thu gửi kèm khi báo xong.','Cần khi bắt buộc nộp ảnh.'],['Google Sheets','Xuất báo cáo tuần cho quản lý.','Cần một tài khoản dịch vụ Google.']]);
+const start=d=>{let v;try{v=JSON.parse(localStorage.getItem(KEY))}catch{}S=d?.tasks?d:v?.tasks?v:seed();draw();route()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
+}</script></body></html>
