@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import * as V from "./viec.js";
 import { bot, ketNoi, nhanTin, guiTin, nhacHan } from "./bot.js";
+import * as K from "./kho-anh.js";
 import { coBot } from "./zalo.js";
 import { boDau } from "./lenh.js";
 const { pool, tx, Loi } = V;
@@ -101,6 +102,9 @@ const VIEC = { nhan: V.nhan, nop: V.nop, duyet: V.duyet, huy: V.huy, nhac: V.nha
   "tien-do": (c, t, id, b) => V.tienDo(c, t, id, b.p), buoc: (c, t, id, b) => V.danhDau(c, t, id, b.k, b.d), tra: (c, t, id, b) => V.tra(c, t, id, b.ly_do) };
 api.post("/viec/:id/anh", express.raw({ type: "image/*", limit: V.ANH_TOI_DA }), lam((c, q) => V.themAnh(c, q.toi, +q.params.id, q.body)));
 api.post("/viec/:id/:lam", json, lam((c, q) => { if (!Object.hasOwn(VIEC, q.params.lam)) throw new Loi("Không có thao tác này.", 404); return VIEC[q.params.lam](c, q.toi, +q.params.id, q.body ?? {}); }));
+api.get("/anh", ql, async (req, res) => res.json(await K.danhSach(req.query)));
+api.get("/anh/:id/tai", ql, async (req, res) => K.taiMotAnh(req.params.id, res));
+api.post("/anh-zip", ql, express.urlencoded({ extended: false, limit: "50kb" }), async (req, res) => K.taiZip(req.body ?? {}, res));
 api.get("/anh/:id", async (req, res) => {
   const a = (await pool.query("SELECT loai, du_lieu FROM anh WHERE id=$1", [uuid(req.params.id)])).rows[0];
   if (!a) throw new Loi("Không tìm thấy ảnh.", 404);

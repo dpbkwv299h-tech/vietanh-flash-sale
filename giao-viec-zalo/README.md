@@ -32,6 +32,7 @@ Biến không bắt buộc: `APP_URL` (khi dùng tên miền riêng), `ZALO_BOT_
 - Nộp ảnh trên web, hoặc nhắn riêng ảnh cho bot kèm chú thích `xong 12`.
 - Nhắc trước hạn 2 giờ, nhắc khi trễ, tổng hợp lúc 8 giờ sáng. Không nhắc hạn từ 21 giờ đến 6 giờ.
 - Gửi vào nhóm hỏng thì app nhắn riêng cho người liên quan.
+- Quản lý xem tổng hợp ở trang **Hình ảnh**, tải từng ảnh hoặc tệp ZIP tối đa 300 ảnh. Nhân viên không tải được từ trang này.
 - Ảnh nằm trong PostgreSQL và không tự xóa.
 
 ## Kiểm thử

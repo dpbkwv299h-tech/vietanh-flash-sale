@@ -101,6 +101,23 @@ test("toàn bộ luồng", async t => {
     await gui("zL", "G", "@Bot Giao Việc duyệt 1"); await nhan(/#1 .*đã được duyệt/);
     assert.equal(tin.filter(m => /#1 .*đã được duyệt/.test(m.text)).length, 1);
   });
+  await t.test("kho ảnh", async () => {
+    const d = (await goi(ql, "GET", "/anh")).j; assert.equal(d.tong, 3); assert.equal(d.so_viec, 2);
+    assert.equal(d.anh.filter(a => a.lan_cu).length, 1);
+    for (const [q, n] of [["viec=1", 1], ["viec=" + encodeURIComponent("vệ sinh"), 2], ["nguoi=" + minh.id, 0], ["den=2020-01-01", 0]]) assert.equal((await goi(ql, "GET", "/anh?" + q)).j.tong, n, q);
+    assert.equal((await goi(ql, "GET", "/anh?tu=2026-02-31")).s, 400);
+    const id = d.anh[0].id; assert.equal((await goi(hoa.ck, "GET", "/anh")).s, 403); assert.equal((await goi(hoa.ck, "GET", `/anh/${id}/tai`)).s, 403);
+    const zip = (ck, b) => fetch(goc + "/api/anh-zip", { method: "POST", headers: { cookie: ck }, body: new URLSearchParams(b) });
+    assert.equal((await zip(hoa.ck, {})).status, 403); assert.equal((await zip(ql, { ids: "x" })).status, 400); assert.equal((await zip(ql, { den: "2020-01-01" })).status, 404);
+    const mot = await fetch(`${goc}/api/anh/${id}/tai`, { headers: { cookie: ql } }); assert.match(mot.headers.get("content-disposition"), /attachment; filename="[\w.-]+\.jpg"/);
+    const fs = await import("node:fs"), { execFileSync: chay } = await import("node:child_process"), f = `/tmp/thu-${process.pid}.zip`;
+    try {
+      fs.writeFileSync(f, Buffer.from(await (await zip(ql, {})).arrayBuffer()));
+      const py = "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(len(z.namelist()),sum(len(z.read(n)) for n in z.namelist()))";
+      assert.equal(String(chay("python3", ["-I", "-c", py, f])).trim(), `3 ${3 * JPG.length}`);
+    } finally { fs.rmSync(f, { force: true }); }
+    assert.equal((await zip(ql, { ids: d.anh.slice(0, 2).map(a => a.id).join() })).status, 200);
+  });
   await t.test("gửi nhóm hỏng thì nhắn riêng", async () => {
     hongNhom = true; const n = tin.length;
     await goi(ql, "POST", "/viec", { ten: "Đổi bảng giá", nguoi_id: hoa.id, han });
