@@ -176,10 +176,3 @@ const donAnh = () => K.vanConThieu().then(K.xoaCu); donAnh().catch(e => console.
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);
 nen(() => pool.query("DELETE FROM phien WHERE het<now()").then(() => pool.query("DELETE FROM tin_den WHERE luc<now()-interval '7 days'")).then(() => pool.query("DELETE FROM tin_di WHERE xong AND luc<now()-interval '60 days'")), 36e5);
 process.on("SIGTERM", () => sv.close(() => pool.end().then(() => process.exit(0))));
-// TẠM: thử xem từ Railway có đọc được trang khuyến mãi không. Gỡ ngay sau khi thử.
-if (process.env.RAILWAY_PUBLIC_DOMAIN) (async () => {
-  for (const u of ["robots.txt", "", "khuyen-mai"]) try {
-    const r = await fetch("https://www.bachhoaxanh.com/" + u, { signal: AbortSignal.timeout(15000) }), t = await r.text();
-    console.log("THU", u || "trang chủ", r.status, r.headers.get("server"), t.length, JSON.stringify(t.slice(0, u === "robots.txt" ? 1500 : 400)));
-  } catch (e) { console.log("THU", u || "trang chủ", "lỗi", e.cause?.code || e.message); }
-})();
