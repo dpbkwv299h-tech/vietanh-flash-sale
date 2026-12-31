@@ -39,3 +39,27 @@ export const treHan = (id, ten, ai, han, nay) => chon(id, [
   `${ai} ơi, #${id} ${ten} hẹn ${gio(han, nay)} mà chưa thấy báo xong. Có vướng gì thì báo quản lý một tiếng nha.`,
   `#${id} ${ten} quá giờ rồi ${ai} ơi, hẹn ${gio(han, nay)} đó. Xong rồi thì gửi ảnh giúp, chưa kịp thì báo quản lý nha.`]);
 export const canAnh = (id, nhom) => `#${id} còn thiếu ảnh nha. ${nhom ? "Nhắn riêng ảnh cho mình" : "Gửi ảnh vào đây luôn, mấy ảnh cũng được"}, hoặc vào app gửi cũng được.`;
+
+// Tin 8 giờ sáng: mỗi người một tin riêng, việc trễ nằm trên cùng. Không vướng gì thì trả về "" để khỏi nhắn.
+const soNgay = (han, nay) => Math.floor((+new Date(han) + 7 * 36e5) / 864e5) - Math.floor((+nay + 7 * 36e5) / 864e5);
+const tre = (han, nay) => { const n = -soNgay(han, nay); return n > 0 ? `trễ ${n} ngày rồi` : `trễ từ ${gio(han, nay)}`; };
+function xep(dau, muc, cuoi) {
+  for (let toiDa = 10; ; toiDa--) { // Zalo giới hạn độ dài tin nên bớt dòng nếu quá dài
+    const than = muc.filter(m => m[1].length).map(([t, l, f]) => `\n\n${t} (${l.length})\n` + l.slice(0, toiDa).map(v => `• #${v.id} ${v.ten.slice(0, 70)}, ${f(v)}`).join("\n") + (l.length > toiDa ? `\n• và ${l.length - toiDa} việc nữa` : "")).join("");
+    if (!than) return "";
+    const noi = dau + than + cuoi; if (noi.length <= 1850 || toiDa === 1) return noi;
+  }
+}
+const baMuc = (ds, nay, ten = "") => [
+  [`⚠️ Đang trễ`, ds.filter(v => v.han <= nay), v => ten ? `${v.nguoi} ${tre(v.han, nay)}` : tre(v.han, nay)],
+  [`⏰ Hôm nay cần xong`, ds.filter(v => v.han > nay && soNgay(v.han, nay) === 0), v => (ten ? v.nguoi + ", " : "") + `trước ${gio(v.han, nay)}`],
+  [`📅 Sắp tới hạn`, ds.filter(v => soNgay(v.han, nay) >= 1 && soNgay(v.han, nay) <= 3), v => (ten ? v.nguoi + ", " : "") + `còn ${soNgay(v.han, nay)} ngày`]];
+export function buoiSang(ai, ds, nay, lien) {
+  const cua = ds.filter(v => v.nguoi_id === ai.id && v.trang_thai < 2), [t, h, s] = baMuc(cua, nay);
+  const ql = ai.vai !== "quan_ly" ? [] : [
+    ["✅ Chờ bạn duyệt", ds.filter(v => v.trang_thai === 2), v => `${v.nguoi} gửi`],
+    ["👀 Trong nhóm đang trễ", ds.filter(v => v.trang_thai < 2 && v.nguoi_id !== ai.id && v.han <= nay), v => `${v.nguoi} ${tre(v.han, nay)}`]];
+  return xep(`Chào buổi sáng ${ai.ten}! Hôm nay có mấy việc này nha:`, [t, ...ql, h, s], lien ? `\n\nMở app: ${lien}` : "");
+}
+// Người chưa nhắn riêng được thì nêu việc của họ trong nhóm.
+export const buoiSangNhom = (ds, nay, lien) => xep("Chào buổi sáng cả nhà! Mấy việc này nhớ giúp nha:", baMuc(ds.filter(v => v.trang_thai < 2), nay, "co"), lien ? `\n\nMở app: ${lien}` : "");

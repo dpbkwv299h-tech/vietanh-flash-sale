@@ -35,6 +35,17 @@ test("lời nhắn", async () => {
   for (let i = 1; i < 9; i++) { const t = N.giao(i, "Dọn kệ", "Hoa", T("2026-12-31T17:00"), nay); assert.ok(t.includes("Hoa") && t.includes(`#${i} Dọn kệ`) && t.includes("17h chiều nay") && t.includes("ảnh")); assert.doesNotMatch(t, /undefined|Người làm|Hạn:/); }
 });
 
+test("tin buổi sáng", async () => {
+  const N = await import("../loi-nhan.js"), nay = new Date("2026-12-31T08:00:00+07:00"), v = (id, ten, nguoi_id, han, trang_thai = 0) => ({ id, ten, nguoi_id, nguoi: { 1: "Lan", 2: "Hoa", 3: "Minh" }[nguoi_id], han: new Date(han + ":00+07:00"), trang_thai });
+  const ds = [v(1, "Báo giá", 2, "2026-12-29T17:00"), v(2, "Đổi bảng giá", 2, "2026-12-31T09:00"), v(3, "Kiểm kê", 2, "2027-01-01T17:00"), v(4, "Xa lắm", 2, "2027-01-09T17:00"), v(5, "Dọn kho", 3, "2027-01-20T17:00"), v(6, "Lau tủ", 3, "2026-12-30T17:00", 2)];
+  const hoa = N.buoiSang({ id: 2, ten: "Hoa", vai: "nhan_vien" }, ds, nay, "http://a");
+  assert.equal(hoa, "Chào buổi sáng Hoa! Hôm nay có mấy việc này nha:\n\n⚠️ Đang trễ (1)\n• #1 Báo giá, trễ 2 ngày rồi\n\n⏰ Hôm nay cần xong (1)\n• #2 Đổi bảng giá, trước 9h sáng nay\n\n📅 Sắp tới hạn (1)\n• #3 Kiểm kê, còn 1 ngày\n\nMở app: http://a");
+  assert.equal(N.buoiSang({ id: 3, ten: "Minh", vai: "nhan_vien" }, ds, nay), "", "không vướng gì thì không nhắn");
+  const lan = N.buoiSang({ id: 1, ten: "Lan", vai: "quan_ly" }, ds, nay); assert.match(lan, /Chờ bạn duyệt \(1\)\n• #6 Lau tủ, Minh gửi/); assert.match(lan, /Trong nhóm đang trễ \(1\)\n• #1 Báo giá, Hoa trễ 2 ngày/); assert.doesNotMatch(lan, /#2|#3/);
+  const nhieu = Array.from({ length: 60 }, (_, i) => v(100 + i, "x".repeat(200), 2, i % 2 ? "2026-12-29T17:00" : "2026-12-31T09:00")), dai = N.buoiSang({ id: 2, ten: "Hoa", vai: "quan_ly" }, nhieu, nay, "http://a"); assert.ok(dai.length <= 1850 && dai.endsWith("http://a"));
+  assert.match(N.buoiSangNhom([ds[1]], nay), /#2 Đổi bảng giá, Hoa, trước 9h sáng nay/);
+});
+
 test("lịch lặp lại", async () => {
   const { dungNgay, lanToi } = await import("../lap.js"), T = s => new Date(s + "+07:00");
   assert.ok(dungNgay({ thu: [7] }, "2027-01-03")); assert.ok(!dungNgay({ thu: [1] }, "2027-01-03"));
@@ -212,7 +223,7 @@ test("toàn bộ luồng", async t => {
     await V.pool.query("UPDATE viec SET han='2026-05-05T09:30:00+07', tao_luc='2026-05-01' WHERE id=" + v3);
     await nhacHan(new Date("2026-05-05T03:00:00+07:00")); assert.equal(await dem("sắp tới giờ|Nhắc nhẹ"), 0);
     const g = new Date("2026-05-05T08:00:00+07:00"); await nhacHan(g); await nhacHan(g);
-    assert.equal(await dem(`(#${v3} .*sắp tới giờ|Nhắc nhẹ .*#${v3} )`), 1); assert.equal(await dem("Chào buổi sáng"), 1);
+    assert.equal(await dem(`(#${v3} .*sắp tới giờ|Nhắc nhẹ .*#${v3} )`), 1); assert.equal(await dem("Chào buổi sáng Hoa"), 1); assert.equal(await dem("Chào buổi sáng cả nhà"), 0);
     const h = new Date("2026-05-05T10:00:00+07:00"); await nhacHan(h); await nhacHan(h); assert.equal(await dem(`#${v3} .*(chưa thấy báo xong|quá giờ rồi)`), 1);
   });
   await t.test("việc lặp lại", async () => {

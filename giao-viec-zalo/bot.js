@@ -192,9 +192,11 @@ export async function nhacHan(nay = new Date()) {
     if (gio < 8 || gio >= 12) return;
     const moi = await c.query("INSERT INTO cau_hinh VALUES('ban_tin',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1 WHERE cau_hinh.gia_tri<>$1", [homNay]);
     if (!moi.rowCount) return;
-    const ds = (await c.query("SELECT v.*, n.ten AS nguoi FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han")).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
-    const muc = (t, l) => l.length ? `\n${t} (${l.length}):\n` + l.slice(0, 10).map(v => `#${v.id} ${v.ten.slice(0, 60)}, ${v.nguoi}`).join("\n") + (l.length > 10 ? `\nvà ${l.length - 10} việc khác` : "") : "";
-    const noi = muc("Đang trễ", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hôm nay cần xong", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ quản lý duyệt", ds.filter(v => v.trang_thai === 2));
-    if (noi) await V.bao(c, "Chào buổi sáng cả nhà! Hôm nay còn mấy việc này nha:" + noi, await V.quanLy(c));
+    const ds = (await c.query("SELECT v.*, n.ten AS nguoi, n.zalo_chat FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE v.trang_thai<3 AND NOT v.huy ORDER BY v.han")).rows;
+    for (const n of (await c.query("SELECT id, ten, vai, zalo_chat FROM nguoi WHERE hoat_dong AND zalo_chat IS NOT NULL ORDER BY id")).rows) {
+      const noi = N.buoiSang(n, ds, nay, V.appUrl()); if (noi) await xepTin(c, n.zalo_chat, noi);
+    }
+    const nhom = (await c.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom'")).rows[0]?.gia_tri, noi = N.buoiSangNhom(ds.filter(v => !v.zalo_chat), nay, V.appUrl());
+    if (nhom && noi) await xepTin(c, nhom, noi);
   });
 }
