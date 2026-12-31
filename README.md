@@ -32,3 +32,16 @@ Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư m
 | MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |
 
 Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm dễ mất, ít mất và tỷ lệ hỗ trợ đọc từ file `CHINH_SACH_MMKK_FMCG.json` trong thư mục nguồn (không đưa lên GitHub). Số liệu không đưa lên GitHub.
+
+
+## AI Agent viết content CTKM
+
+Mở dự án trong Claude Code và nhắn, ví dụ:
+
+> Dùng agent content-ctkm viết bài Zalo và Facebook cho CTKM thứ 2 tuần tới
+
+Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội dung bạn dán), lọc CTKM còn hạn đúng miền, viết bài kèm bảng đối chiếu giá. Agent chỉ viết nháp, không tự đăng.
+
+- Agent: `.claude/agents/content-ctkm.md`
+- Tên siêu thị, địa chỉ, liên hệ, bài mẫu: điền vào `content-ctkm/thong_tin.md`
+- Bài đã lưu nằm ở `content-ctkm/ket-qua/`, được `.gitignore` chặn.
