@@ -23,7 +23,7 @@ export function tachHan(s, nay = new Date()) {
     if (nay - han > 180 * 24 * GIO) han = luc(n + 1, +m[5] - 1, +m[4], h, p);
   } else if (/mai$/.test(m[3] || "")) han = luc(n, t, g + 1, h, p);
   else { han = luc(n, t, g, h, p); if (!m[3] && han <= nay) han = luc(n, t, g + 1, h, p); }
-  if (han <= nay) return { loi: "Hạn đã qua rồi, bạn ghi lại giúp." };
+  if (han <= nay) return { loi: "Giờ đó qua mất rồi, ghi lại giúp nha." };
   return { ten: s.normalize("NFC").slice(0, m.index).trim(), han };
 }
 
@@ -41,10 +41,10 @@ export function docLenh(goc, { tenBot = "", nguoi = [], nay = new Date() } = {})
   if ((m = x.match(/^giao @?/))) {
     const phan = s.slice(m[0].length), bd = boDau(phan);
     const ai = nguoi.filter(n => bd.startsWith(boDau(n.ten) + " ")).sort((a, b) => b.ten.length - a.ten.length)[0];
-    if (!ai) return { loai: "loi", noi: "Không thấy người này trong nhóm. Viết: giao @Tên nội dung 17h" };
+    if (!ai) return { loai: "loi", noi: "Mình không thấy ai tên vậy trong nhóm. Nhắn kiểu này nha: giao @Tên nội dung 17h" };
     const h = tachHan(" " + phan.slice(ai.ten.normalize("NFC").length).trim(), nay);
     if (h.loi) return { loai: "loi", noi: h.loi };
-    if (!h.ten) return { loai: "loi", noi: "Bạn chưa ghi nội dung việc." };
+    if (!h.ten) return { loai: "loi", noi: "Chưa thấy ghi việc gì, nhắn lại giúp nha." };
     return { loai: "giao", nguoi_id: ai.id, ten: h.ten, han: h.han };
   }
   if ((m = x.match(/^(xong|nhan|duyet) #?(\d{1,9})$/))) return { loai: m[1], id: +m[2] };
@@ -53,11 +53,12 @@ export function docLenh(goc, { tenBot = "", nguoi = [], nay = new Date() } = {})
   return { loai: "giup" };
 }
 
-export const GIUP = `Lệnh dùng được:
+export const GIUP = `Nhắn mình mấy câu này là được (12 là số việc):
+việc của tôi: xem còn việc gì
+nhận 12: nhận việc
+12 60%: báo làm được 60%
+xong 12: báo xong, gửi ảnh kèm luôn
+Quản lý thì có thêm:
 giao @Tên nội dung 17h
-nhận 12
-12 60%
-xong 12
 duyệt 12
-trả 12 lý do
-việc của tôi`;
+trả 12 lý do`;

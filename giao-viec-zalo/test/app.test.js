@@ -29,6 +29,12 @@ test("địa chỉ ảnh Zalo", async () => {
   assert.deepEqual(diaChiAnh("file:///etc/passwd"), []);
 });
 
+test("lời nhắn", async () => {
+  const N = await import("../loi-nhan.js"), T = s => new Date(s + ":00+07:00"), nay = T("2026-12-31T08:00"), g = s => N.gio(T(s), nay);
+  assert.equal(g("2026-12-31T17:00"), "17h chiều nay"); assert.equal(g("2027-01-01T08:30"), "8h30 sáng mai"); assert.equal(g("2027-01-02T12:00"), "12h thứ 7 (2/1)"); assert.equal(g("2027-01-03T19:05"), "19h05 chủ nhật (3/1)"); assert.equal(g("2027-01-20T09:00"), "9h ngày 20/1"); assert.equal(g("2026-12-30T17:00"), "17h hôm qua");
+  for (let i = 1; i < 9; i++) { const t = N.giao(i, "Dọn kệ", "Hoa", T("2026-12-31T17:00"), nay); assert.ok(t.includes("Hoa") && t.includes(`#${i} Dọn kệ`) && t.includes("17h chiều nay") && t.includes("ảnh")); assert.doesNotMatch(t, /undefined|Người làm|Hạn:/); }
+});
+
 test("lịch lặp lại", async () => {
   const { dungNgay, lanToi } = await import("../lap.js"), T = s => new Date(s + "+07:00");
   assert.ok(dungNgay({ thu: [7] }, "2027-01-03")); assert.ok(!dungNgay({ thu: [1] }, "2027-01-03"));
@@ -83,17 +89,17 @@ test("toàn bộ luồng", async t => {
   let so = 0, v3; const gui = async (tu, chat, text, them = {}, k = wh.secret_token) => fetch(goc + "/zalo/webhook", { method: "POST", headers: { "Content-Type": "application/json", "X-Bot-Api-Secret-Token": k }, body: JSON.stringify({ ok: true, result: { event_name: them.event_name ? them.event_name : them.photo_url ? "message.image.received" : "message.text.received", message: { from: { id: tu }, chat: { id: chat, chat_type: chat === "G" ? "GROUP" : "PRIVATE" }, message_id: "m" + ++so, text, ...them } } }) }).then(r => r.status);
   const nhan = async (re, tu = 0) => cho(() => tin.slice(tu).find(m => re.test(m.text)));
   assert.equal(await gui("z", "z", "x", {}, "sai"), 403);
-  for (const [ck, z] of [[ql, "zL"], [hoa.ck, "zH"]]) { const { j } = await goi(ck, "POST", "/ma-zalo"); await gui(z, z, "mã " + j.ma); await cho(() => tin.find(m => m.chat_id === z && /Đã ghép/.test(m.text))); }
-  await gui("la", "la", "việc của tôi"); await nhan(/chưa ghép Zalo/);
+  for (const [ck, z] of [[ql, "zL"], [hoa.ck, "zH"]]) { const { j } = await goi(ck, "POST", "/ma-zalo"); await gui(z, z, "mã " + j.ma); await cho(() => tin.find(m => m.chat_id === z && /Ghép Zalo xong/.test(m.text))); }
+  await gui("la", "la", "việc của tôi"); await nhan(/chưa biết bạn là ai/);
 
   // Chưa có nhóm: nhắn riêng
-  await gui("zL", "zL", "giao @Hoa Trưng bày đảo 17h mai"); assert.equal((await cho(() => tin.find(m => /Việc mới #1/.test(m.text) && m.chat_id === "zH"))).chat_id, "zH");
-  await gui("zH", "G", "@Bot Giao Việc dùng nhóm này"); await nhan(/Chỉ quản lý được chọn nhóm/);
-  await gui("zL", "G", "@Bot Giao Việc dùng nhóm này"); await nhan(/Từ giờ/);
+  await gui("zL", "zL", "giao @Hoa Trưng bày đảo 17h mai"); assert.equal((await cho(() => tin.find(m => /#1 Trưng bày đảo/.test(m.text) && m.chat_id === "zH"))).chat_id, "zH");
+  await gui("zH", "G", "@Bot Giao Việc dùng nhóm này"); await nhan(/để quản lý chọn/);
+  await gui("zL", "G", "@Bot Giao Việc dùng nhóm này"); await nhan(/từ giờ có việc gì mình nhắn vào nhóm/);
   const han = new Date(Date.now() + 864e5).toISOString();
   const v = (await goi(ql, "POST", "/viec", { ten: "Vệ sinh tủ", nguoi_id: hoa.id, han, buoc: ["Lau", "Chụp"] })).j.id; assert.equal(v, 2);
-  assert.equal((await nhan(/Việc mới #2/)).chat_id, "G");
-  assert.equal(tin.filter(m => /Việc mới #2/.test(m.text)).length, 1);
+  assert.equal((await nhan(/#2 /)).chat_id, "G");
+  assert.equal(tin.filter(m => /#2 /.test(m.text)).length, 1);
 
   await t.test("quyền", async () => {
     assert.equal((await goi(minh.ck, "POST", `/viec/${v}/nhan`)).s, 403);
@@ -117,13 +123,13 @@ test("toàn bộ luồng", async t => {
     assert.equal((await goi(ql, "POST", `/viec/${v}/duyet`)).s, 200);
   });
   await t.test("báo xong bằng ảnh trong Zalo", async () => {
-    await gui("zH", "G", "@Bot Giao Việc 1 60%"); await nhan(/đạt 60%/);
-    await gui("zH", "G", "@Bot Giao Việc xong 1"); await nhan(/#1 cần ảnh/);
+    await gui("zH", "G", "@Bot Giao Việc 1 60%"); await nhan(/#1 được 60%/);
+    await gui("zH", "G", "@Bot Giao Việc xong 1"); await nhan(/#1 còn thiếu ảnh/);
     const n = tin.length; await gui("zH", "zH", undefined, { photo_url: `http://127.0.0.1:${zp}/anh.jpg` });
-    await cho(() => tin.slice(n).find(m => m.chat_id === "G" && /báo xong #1/.test(m.text))); await cho(() => tin.slice(n).find(m => m.chat_id === "zH" && /Đã nộp #1/.test(m.text)));
+    await cho(() => tin.slice(n).find(m => m.chat_id === "G" && /xong #1|#1 .*làm xong rồi/.test(m.text))); await cho(() => tin.slice(n).find(m => m.chat_id === "zH" && /Nhận được \d+ ảnh của #1 /.test(m.text)));
     so--; await gui("zH", "zH", "xong 1"); // tin trùng mã bị bỏ qua
-    await gui("zL", "G", "@Bot Giao Việc duyệt 1"); await nhan(/#1 .*đã được duyệt/);
-    assert.equal(tin.filter(m => /#1 .*đã được duyệt/.test(m.text)).length, 1);
+    await gui("zL", "G", "@Bot Giao Việc duyệt 1"); await nhan(/#1 .*(ok|duyệt|ổn) rồi nha/);
+    assert.equal(tin.filter(m => /#1 .*(ok|duyệt|ổn) rồi nha/.test(m.text)).length, 1);
   });
   await t.test("kho ảnh", async () => {
     const d = (await goi(ql, "GET", "/anh")).j; assert.equal(d.tong, 3); assert.equal(d.so_viec, 2);
@@ -146,35 +152,35 @@ test("toàn bộ luồng", async t => {
     const giao = async ten => (await goi(ql, "POST", "/viec", { ten, nguoi_id: hoa.id, han })).j.id, anh = { photo_url: `http://127.0.0.1:${zp}/anh.jpg` };
     const so1 = async (id, n) => assert.equal((await goi(ql, "GET", "/anh?viec=" + id)).j.tong, n), dem = (re, chat) => tin.filter(m => re.test(m.text) && m.chat_id === chat).length;
     // Nhắn xong trước, rồi gửi 5 ảnh cùng lúc
-    const a = await giao("Loạt A"); await gui("zH", "zH", "xong " + a); await nhan(new RegExp(`#${a} cần ảnh`));
+    const a = await giao("Loạt A"); await gui("zH", "zH", "xong " + a); await nhan(new RegExp(`#${a} còn thiếu ảnh`));
     await Promise.all(Array.from({ length: 5 }, () => gui("zH", "zH", undefined, anh)));
-    await nhan(new RegExp(`Đã nộp #${a} kèm 5 ảnh`)); await so1(a, 5); assert.equal(dem(new RegExp(`báo xong #${a} `), "G"), 1);
+    await nhan(new RegExp(`Nhận được 5 ảnh của #${a} `)); await so1(a, 5); assert.equal(dem(new RegExp(`làm xong #${a} |#${a} .*làm xong rồi nè`), "G"), 1);
     // Ảnh đến muộn vẫn vào đúng việc, không báo nhóm lần nữa
-    await gui("zH", "zH", undefined, anh); await nhan(new RegExp(`Đã thêm 1 ảnh vào #${a} .*tổng 6 ảnh`)); assert.equal(dem(new RegExp(`báo xong #${a} `), "G"), 1);
+    await gui("zH", "zH", undefined, anh); await nhan(new RegExp(`Thêm 1 ảnh vào #${a} .*giờ có 6 ảnh`)); assert.equal(dem(new RegExp(`làm xong #${a} |#${a} .*làm xong rồi nè`), "G"), 1);
     await goi(ql, "POST", `/viec/${a}/duyet`);
     // Chú thích nằm ở ảnh giữa loạt
     const b = await giao("Loạt B"); await Promise.all([0, 1, 2].map(i => gui("zH", "zH", undefined, i === 1 ? { ...anh, caption: "xong " + b } : anh)));
-    await nhan(new RegExp(`Đã nộp #${b} kèm 3 ảnh`)); await goi(ql, "POST", `/viec/${b}/duyet`);
+    await nhan(new RegExp(`Nhận được 3 ảnh của #${b} `)); await goi(ql, "POST", `/viec/${b}/duyet`);
     // Gửi ảnh trước, bot hỏi một lần, rồi mới nhắn xong
     const d = await giao("Loạt D"), n = tin.length; await Promise.all([1, 2, 3, 4].map(() => gui("zH", "zH", undefined, anh)));
-    const h = await nhan(/Đã nhận 4 ảnh. Ảnh này của việc nào/, n); assert.match(h.text, new RegExp(`#${d} Loạt D`)); assert.equal(tin.slice(n).filter(m => m.chat_id === "zH").length, 1);
+    const h = await nhan(/Nhận được 4 ảnh rồi, mà ảnh này của việc nào/, n); assert.match(h.text, new RegExp(`#${d} Loạt D`)); assert.equal(tin.slice(n).filter(m => m.chat_id === "zH").length, 1);
     await gui("zH", "zH", "xong " + v); await nhan(new RegExp(`#${v} đã hoàn thành`), n); // nhầm số thì ảnh vẫn còn
-    await gui("zH", "zH", "xong " + d); await nhan(new RegExp(`Đã nộp #${d} kèm 4 ảnh`)); await goi(ql, "POST", `/viec/${d}/duyet`);
+    await gui("zH", "zH", "xong " + d); await nhan(new RegExp(`Nhận được 4 ảnh của #${d} `)); await goi(ql, "POST", `/viec/${d}/duyet`);
     // Hai việc trong cùng một loạt; ảnh hỏng được báo riêng
     const e = await giao("Loạt E"), f = await giao("Loạt F"), k = tin.length;
     await gui("zH", "zH", undefined, { ...anh, caption: "xong " + e }); await gui("zH", "zH", undefined, { ...anh, caption: "" + f }); 
-    const r = await nhan(new RegExp(`Đã nộp #${e} kèm 1 ảnh`), k); assert.match(r.text, new RegExp(`Đã nộp #${f} kèm 1 ảnh`));
+    const r = await nhan(new RegExp(`Nhận được 1 ảnh của #${e} `), k); assert.match(r.text, new RegExp(`Nhận được 1 ảnh của #${f} `));
     for (const x of [e, f]) await goi(ql, "POST", `/viec/${x}/duyet`);
   });
   await t.test("loại tin Zalo chưa hỗ trợ", async () => {
-    const n = tin.length; await gui("zH", "zH", undefined, { event_name: "message.unsupported.received" }); await nhan(/chưa đọc được loại tin/, n);
-    const k = tin.length; await gui("zH", "G", undefined, { event_name: "message.unsupported.received" }); await gui("zH", "zH", "việc của tôi"); await nhan(/không còn việc|Việc của/, k); assert.equal(tin.slice(k).filter(m => m.chat_id === "G").length, 0);
+    const n = tin.length; await gui("zH", "zH", undefined, { event_name: "message.unsupported.received" }); await nhan(/không đọc được/, n);
+    const k = tin.length; await gui("zH", "G", undefined, { event_name: "message.unsupported.received" }); await gui("zH", "zH", "việc của tôi"); await nhan(/hết việc rồi|còn \d+ việc/, k); assert.equal(tin.slice(k).filter(m => m.chat_id === "G").length, 0);
   });
   await t.test("cảnh báo ảnh cũ và tự xóa sau 48 giờ", async () => {
     const giao = async ten => (await goi(ql, "POST", "/viec", { ten, nguoi_id: hoa.id, han })).j.id, p = (id, b) => goi(hoa.ck, "POST", `/viec/${id}/anh`, b, "image/jpeg");
     const g = await veAnh(101), a = await giao("Ảnh gốc"), n0 = tin.length;
     assert.equal((await p(a, g)).j.nghi, undefined); assert.equal((await p(a, g)).j.nghi, undefined, "cùng lần nộp thì không cảnh báo"); await goi(hoa.ck, "POST", `/viec/${a}/nop`);
-    await nhan(new RegExp(`báo xong #${a} `), n0); assert.ok(!tin.slice(n0).some(m => /Cảnh báo/.test(m.text)));
+    await nhan(new RegExp(`làm xong #${a} |#${a} .*làm xong rồi nè`), n0); assert.ok(!tin.slice(n0).some(m => /hình như là ảnh cũ/.test(m.text)));
     // Quá 48 giờ: ảnh mất, dấu vân còn
     const K = await import("../kho-anh.js"), gio = +(await V.pool.query("SELECT min(extract(epoch FROM xoa_luc-now()))/3600 AS g FROM anh WHERE viec_id=$1", [a])).rows[0].g; assert.ok(gio > 47.9 && gio <= 48);
     const con0 = +(await V.pool.query("SELECT count(*) FROM anh WHERE du_lieu IS NOT NULL")).rows[0].count; assert.equal(await K.xoaCu(), 0, "chưa đủ 48 giờ thì giữ");
@@ -184,7 +190,7 @@ test("toàn bộ luồng", async t => {
     // Gửi lại bản nén của ảnh đã xóa
     const b = await giao("Dùng lại"), n = tin.length, r = (await p(b, await sharp(g).resize(500).jpeg({ quality: 60 }).toBuffer())).j; assert.match(r.nghi, new RegExp(`rất giống ảnh Hoa gửi ở việc #${a}`));
     assert.equal((await p(b, await veAnh(102))).j.nghi, undefined); await goi(hoa.ck, "POST", `/viec/${b}/nop`);
-    const cb = await nhan(new RegExp(`Cảnh báo ảnh cũ, việc #${b}`), n); assert.equal(cb.chat_id, "zL"); assert.ok(!tin.slice(n).some(m => m.chat_id === "G" && /cũ/.test(m.text)), "không nêu trong nhóm");
+    const cb = await nhan(new RegExp(`gửi cho #${b} .*hình như là ảnh cũ`), n); assert.equal(cb.chat_id, "zL"); assert.ok(!tin.slice(n).some(m => m.chat_id === "G" && /cũ/.test(m.text)), "không nêu trong nhóm");
     const xem = async ck => (await goi(ck, "GET", "/viec/" + b)).j.anh.filter(x => x.nghi).length; assert.equal(await xem(ql), 1); assert.equal(await xem(hoa.ck), 1); assert.equal(await xem(minh.ck), 0); const ls = async ck => (await goi(ck, "GET", "/viec/" + b)).j.lich_su.some(x => /Cảnh báo/.test(x.noi_dung)); assert.ok(await ls(ql)); assert.ok(!await ls(minh.ck));
     assert.equal((await goi(ql, "GET", "/anh?nghi=1&viec=" + b)).j.tong, 1); const du = async ck => (await goi(ck, "GET", "/du-lieu")).j.viec.find(x => x.id === b).so_nghi; assert.equal(await du(ql), 1); assert.equal(await du(minh.ck), null);
     // Trả lại rồi nộp đúng ảnh vừa bị trả
@@ -194,27 +200,27 @@ test("toàn bộ luồng", async t => {
     // Ảnh chưa nộp bị xóa thì phải gửi lại
     await V.pool.query("UPDATE anh SET xoa_luc=now() WHERE viec_id=$1", [d]); await K.xoaCu(); assert.equal((await goi(hoa.ck, "POST", `/viec/${d}/nop`)).s, 422);
     // Qua Zalo: người gửi được nhắc riêng
-    const m = tin.length; await gui("zH", "zH", undefined, { photo_url: `http://127.0.0.1:${zp}/anh.jpg`, caption: "xong " + d }); assert.match((await nhan(new RegExp(`Đã nộp #${d}`), m)).text, /có thể là ảnh cũ/); await goi(ql, "POST", `/viec/${d}/duyet`);
+    const m = tin.length; await gui("zH", "zH", undefined, { photo_url: `http://127.0.0.1:${zp}/anh.jpg`, caption: "xong " + d }); assert.match((await nhan(new RegExp(`Nhận được \\d+ ảnh của #${d} `), m)).text, /hình như là ảnh cũ/); await goi(ql, "POST", `/viec/${d}/duyet`);
   });
   await t.test("gửi nhóm hỏng thì nhắn riêng", async () => {
     hongNhom = true; const n = tin.length;
     v3 = (await goi(ql, "POST", "/viec", { ten: "Đổi bảng giá", nguoi_id: hoa.id, han })).j.id;
-    assert.equal((await nhan(/Việc mới #\d+: Đổi bảng giá/, n)).chat_id, "zH"); hongNhom = false;
+    assert.equal((await nhan(/#\d+ Đổi bảng giá\n/, n)).chat_id, "zH"); hongNhom = false;
   });
   await t.test("nhắc hạn đúng một lần, không nhắc ban đêm", async () => {
     const { nhacHan } = await import("../bot.js"), dem = async re => +(await V.pool.query("SELECT count(*) FROM tin_di WHERE noi_dung ~ $1", [re])).rows[0].count;
     await V.pool.query("UPDATE viec SET han='2026-05-05T09:30:00+07', tao_luc='2026-05-01' WHERE id=" + v3);
-    await nhacHan(new Date("2026-05-05T03:00:00+07:00")); assert.equal(await dem("Sắp đến hạn"), 0);
+    await nhacHan(new Date("2026-05-05T03:00:00+07:00")); assert.equal(await dem("sắp tới giờ|Nhắc nhẹ"), 0);
     const g = new Date("2026-05-05T08:00:00+07:00"); await nhacHan(g); await nhacHan(g);
-    assert.equal(await dem("Sắp đến hạn #" + v3), 1); assert.equal(await dem("Việc sáng nay"), 1);
-    const h = new Date("2026-05-05T10:00:00+07:00"); await nhacHan(h); await nhacHan(h); assert.equal(await dem("Trễ hạn #" + v3), 1);
+    assert.equal(await dem(`(#${v3} .*sắp tới giờ|Nhắc nhẹ .*#${v3} )`), 1); assert.equal(await dem("Chào buổi sáng"), 1);
+    const h = new Date("2026-05-05T10:00:00+07:00"); await nhacHan(h); await nhacHan(h); assert.equal(await dem(`#${v3} .*(chưa thấy báo xong|quá giờ rồi)`), 1);
   });
   await t.test("việc lặp lại", async () => {
     const { giaoLap } = await import("../lap.js"), T = s => new Date(s + "+07:00"), m = { ten: "Vệ sinh tủ", nguoi_id: minh.id, thu: [1, 2, 3, 4, 5, 6, 7], gio_giao: "07:00", gio_han: "17:00", han_sau: 0, buoc: ["Lau"] };
     assert.equal((await goi(hoa.ck, "POST", "/lap", m)).s, 403); assert.equal((await goi(hoa.ck, "GET", "/lap")).s, 403);
     for (const x of [{ thu: [] }, { thu: [8] }, { gio_giao: "25:00" }, { gio_han: "06:00" }, { nguoi_id: 999 }, { ngay_thang: 3 }]) assert.equal((await goi(ql, "POST", "/lap", { ...m, ...x })).s, 400, JSON.stringify(x));
     const a = (await goi(ql, "POST", "/lap", m)).j.id, b = (await goi(ql, "POST", "/lap", { ...m, ten: "Kiểm hạn dùng", nguoi_id: hoa.id })).j.id;
-    const dem = async () => +(await V.pool.query("SELECT count(*) FROM viec WHERE lap_id IS NOT NULL")).rows[0].count, tn = async () => (await V.pool.query("SELECT noi_dung FROM tin_di WHERE noi_dung LIKE 'Có % việc mới%'")).rows;
+    const dem = async () => +(await V.pool.query("SELECT count(*) FROM viec WHERE lap_id IS NOT NULL")).rows[0].count, tn = async () => (await V.pool.query("SELECT noi_dung FROM tin_di WHERE noi_dung LIKE 'Việc của mọi người%'")).rows;
     await V.pool.query("UPDATE viec_lap SET tu_luc='2027-03-01T08:00+07'");
     await giaoLap(T("2027-03-01T09:00")); assert.equal(await dem(), 0, "không giao bù buổi trước khi đặt lịch");
     await giaoLap(T("2027-03-02T06:59")); assert.equal(await dem(), 0);

@@ -1,7 +1,8 @@
 // Nhận tin từ Zalo, gửi hàng chờ, nhắc hạn.
 import * as V from "./viec.js";
 import { goi, taiAnh, coBot } from "./zalo.js";
-import { docLenh, GIUP, fmt } from "./lenh.js";
+import { docLenh, GIUP } from "./lenh.js";
+import * as N from "./loi-nhan.js";
 const { pool, tx, xepTin } = V;
 export const bot = { ten: "", vaoNhom: null, loi: null, webhook: false };
 const sai = new Map();
@@ -72,10 +73,10 @@ async function gomAnh(nguoiId) {
         if (r) { await c.query("DELETE FROM anh_cho WHERE id=ANY($1)", [ids]); noi.push(r.noi + (chat === toi.zalo_chat ? r.rieng ?? "" : "")); continue; }
         await c.query("UPDATE anh_cho SET da_hoi=TRUE, viec_id=NULL WHERE id=ANY($1)", [ids]);
         const mo = (await c.query("SELECT id, ten FROM viec WHERE nguoi_id=$1 AND trang_thai<2 AND NOT huy ORDER BY han LIMIT 8", [toi.id])).rows;
-        noi.push(loi + (mo.length ? `Đã nhận ${l.length} ảnh. Ảnh này của việc nào? Nhắn, ví dụ: xong ${mo[0].id}\n${mo.map(x => `#${x.id} ${x.ten}`).join("\n")}` : `Đã nhận ${l.length} ảnh nhưng bạn không có việc nào đang mở.`));
+        noi.push(loi + (mo.length ? `Nhận được ${l.length} ảnh rồi, mà ảnh này của việc nào vậy? Nhắn lại số việc giúp nha, ví dụ: xong ${mo[0].id}\n${mo.map(x => `#${x.id} ${x.ten}`).join("\n")}` : `Nhận được ${l.length} ảnh rồi, mà giờ bạn đâu còn việc nào đang làm.`));
       }
     }
-    if (hong.length) noi.push(`${hong.length} ảnh không tải được, bạn gửi lại hoặc nộp trên app.`);
+    if (hong.length) noi.push(`${hong.length} ảnh bị lỗi không tải được, gửi lại giúp nha.`);
     await xepTin(c, chat, noi.join("\n"));
   });
 }
@@ -101,7 +102,7 @@ export async function nhanTin(body) {
   if (toi && !nhom && toi.zalo_chat !== chat) await pool.query("UPDATE nguoi SET zalo_chat=$2 WHERE id=$1", [toi.id, chat]);
 
   if (!laAnh && u.event_name !== "message.text.received") {
-    if (!nhom && toi && u.event_name === "message.unsupported.received") await traLoi("Bot chưa đọc được loại tin này. Nếu là ảnh, bạn gửi lại dưới dạng ảnh thường (không gửi dạng tệp), hoặc nộp nhiều ảnh cùng lúc trên app.");
+    if (!nhom && toi && u.event_name === "message.unsupported.received") await traLoi("Tin này mình không đọc được. Nếu là ảnh thì gửi lại dạng ảnh thường giúp nha, đừng gửi dạng tệp.");
     return;
   }
   if (l.loai === "ma") {
@@ -109,28 +110,28 @@ export async function nhanTin(body) {
     if (s.het < Date.now()) { s.n = 0; s.het = Date.now() + 36e5; }
     if (s.n >= 10) return;
     const n = nguoi.find(x => x.ma_zalo === l.ma);
-    if (!n) { s.n++; sai.set(zid, s); return traLoi("Mã không đúng hoặc đã dùng. Mở app, vào Nhóm và Zalo để lấy mã mới."); }
+    if (!n) { s.n++; sai.set(zid, s); return traLoi("Mã này không đúng hoặc dùng rồi. Vào app, mục Nhóm và Zalo, lấy mã mới giúp nha."); }
     await tx(async c => {
       await c.query("UPDATE nguoi SET zalo_id=NULL, zalo_chat=NULL WHERE zalo_id=$1", [zid]);
       await c.query("UPDATE nguoi SET zalo_id=$2, zalo_chat=$3, ma_zalo=NULL WHERE id=$1", [n.id, zid, nhom ? null : chat]);
-      await xepTin(c, chat, `Đã ghép Zalo của bạn với ${n.ten}.\n${GIUP}`);
+      await xepTin(c, chat, `Chào ${n.ten}! Ghép Zalo xong rồi, từ giờ có việc mình nhắn nha.\n${GIUP}`);
     });
     return;
   }
-  if (!toi) return traLoi("Bạn chưa ghép Zalo. Mở app, vào Nhóm và Zalo để lấy mã, rồi nhắn cho bot: mã ABC123");
+  if (!toi) return traLoi("Mình chưa biết bạn là ai. Vào app, mục Nhóm và Zalo, lấy mã rồi nhắn vào đây giúp nha, ví dụ: mã ABC123");
 
   if (laAnh) return nhanAnh(toi, m, chat, nhom, l);
   try {
     await tx(async c => {
       let r;
       if (l.loai === "nhom") {
-        if (!nhom) throw new V.Loi("Lệnh này dùng trong nhóm chat.");
-        if (toi.vai !== "quan_ly") throw new V.Loi("Chỉ quản lý được chọn nhóm.");
+        if (!nhom) throw new V.Loi("Câu này phải nhắn trong nhóm nha.");
+        if (toi.vai !== "quan_ly") throw new V.Loi("Cái này để quản lý chọn nha.");
         await c.query("INSERT INTO cau_hinh VALUES('nhom',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1", [chat]);
-        r = { noi: "Từ giờ việc mới và nhắc hạn sẽ báo vào nhóm này." };
+        r = { noi: "Ok, từ giờ có việc gì mình nhắn vào nhóm này nha." };
       } else if (l.loai === "viec") {
         const { rows } = await c.query("SELECT * FROM viec WHERE nguoi_id=$1 AND trang_thai<3 AND NOT huy ORDER BY han LIMIT 20", [toi.id]);
-        r = { noi: rows.length ? `Việc của ${toi.ten}:\n` + rows.map(v => `#${v.id} ${v.ten}, ${v.trang_thai === 2 ? "chờ duyệt" : `${v.tien_do}%, ${v.han < new Date() ? "trễ hạn" : "hạn " + fmt(v.han)}`}`).join("\n") : `${toi.ten} không còn việc nào.` };
+        r = { noi: rows.length ? `${toi.ten} còn ${rows.length} việc nha:\n` + rows.map(v => `#${v.id} ${v.ten}, ${v.trang_thai === 2 ? "chờ duyệt" : `${v.tien_do}%, ${v.han < new Date() ? "trễ rồi" : "trước " + N.gio(v.han)}`}`).join("\n") : `${toi.ten} hết việc rồi, chưa có gì mới nha.` };
       } else if (l.loai === "giao") r = await V.giao(c, toi, l);
       else if (l.loai === "nhan") r = await V.nhan(c, toi, l.id);
       else if (l.loai === "tien_do") r = await V.tienDo(c, toi, l.id, l.p);
@@ -150,7 +151,7 @@ export async function nhanTin(body) {
     if (e instanceof V.ThieuAnh) {
       await pool.query("UPDATE nguoi SET cho_anh=$2, cho_anh_luc=now() WHERE id=$1", [toi.id, l.id]);
       if (dangTai.get(toi.id)) return; // ảnh đang tải về, gom xong sẽ trả lời
-      return traLoi(`#${l.id} cần ảnh mới báo xong được. ${nhom ? "Nhắn riêng ảnh cho bot hoặc mở" : "Gửi một hoặc nhiều ảnh vào đây, hoặc mở"} app để nộp ảnh.${V.lienKet(l.id)}`);
+      return traLoi(N.canAnh(l.id, nhom) + V.lienKet(l.id));
     }
     if (e instanceof V.Loi) return traLoi(e.message);
     throw e;
@@ -185,15 +186,15 @@ export async function nhacHan(nay = new Date()) {
   await tx(async c => {
     const dk = "FROM nguoi n WHERE n.id=v.nguoi_id AND v.trang_thai<2 AND NOT v.huy";
     for (const v of (await c.query(`UPDATE viec v SET nhac_truoc=TRUE ${dk} AND NOT nhac_truoc AND han>$1 AND han<=$1::timestamptz+interval '2 hours' AND tao_luc<$1::timestamptz-interval '30 minutes' RETURNING v.*, n.ten AS nguoi`, [nay])).rows)
-      await V.bao(c, `Sắp đến hạn #${v.id}: ${v.ten}\nNgười làm: ${v.nguoi}, hạn ${fmt(v.han)}${V.lienKet(v.id)}`, [v.nguoi_id]);
+      await V.bao(c, N.sapHan(v.id, v.ten, v.nguoi, v.han, nay) + V.lienKet(v.id), [v.nguoi_id]);
     for (const v of (await c.query(`UPDATE viec v SET nhac_tre=TRUE ${dk} AND NOT nhac_tre AND han<=$1 RETURNING v.*, n.ten AS nguoi`, [nay])).rows)
-      await V.bao(c, `Trễ hạn #${v.id}: ${v.ten}\nNgười làm: ${v.nguoi}, hạn ${fmt(v.han)}${V.lienKet(v.id)}`, [v.nguoi_id, ...await V.quanLy(c)]);
+      await V.bao(c, N.treHan(v.id, v.ten, v.nguoi, v.han, nay) + V.lienKet(v.id), [v.nguoi_id, ...await V.quanLy(c)]);
     if (gio < 8 || gio >= 12) return;
     const moi = await c.query("INSERT INTO cau_hinh VALUES('ban_tin',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1 WHERE cau_hinh.gia_tri<>$1", [homNay]);
     if (!moi.rowCount) return;
     const ds = (await c.query("SELECT v.*, n.ten AS nguoi FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE trang_thai<3 AND NOT huy ORDER BY han")).rows, cuoi = new Date(homNay + "T23:59:59+07:00");
     const muc = (t, l) => l.length ? `\n${t} (${l.length}):\n` + l.slice(0, 10).map(v => `#${v.id} ${v.ten.slice(0, 60)}, ${v.nguoi}`).join("\n") + (l.length > 10 ? `\nvà ${l.length - 10} việc khác` : "") : "";
-    const noi = muc("Trễ hạn", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hạn hôm nay", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ duyệt", ds.filter(v => v.trang_thai === 2));
-    if (noi) await V.bao(c, "Việc sáng nay" + noi, await V.quanLy(c));
+    const noi = muc("Đang trễ", ds.filter(v => v.trang_thai < 2 && v.han <= nay)) + muc("Hôm nay cần xong", ds.filter(v => v.trang_thai < 2 && v.han > nay && v.han <= cuoi)) + muc("Chờ quản lý duyệt", ds.filter(v => v.trang_thai === 2));
+    if (noi) await V.bao(c, "Chào buổi sáng cả nhà! Hôm nay còn mấy việc này nha:" + noi, await V.quanLy(c));
   });
 }

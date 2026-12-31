@@ -2,6 +2,7 @@
 import pg from "pg";
 import { coBot } from "./zalo.js";
 import { fmt } from "./lenh.js";
+import * as N from "./loi-nhan.js";
 import { layVan, timCu } from "./van.js";
 
 export class Loi extends Error { constructor(m, ma = 400) { super(m); this.ma = ma; } }
@@ -60,21 +61,21 @@ export async function giao(c, toi, { ten, nguoi_id, han, buoc = [] }) {
   const b = buoc.map(x => ({ n: tenViec(x), d: false })), n = await nguoiLam(c, nguoi_id);
   const { id } = (await c.query("INSERT INTO viec(ten,nguoi_id,giao_boi,han,buoc) VALUES($1,$2,$3,$4,$5) RETURNING id", [ten, n.id, toi.id, han, JSON.stringify(b)])).rows[0];
   await ghi(c, id, toi, `Giao việc cho ${n.ten}`);
-  const noi = `Việc mới #${id}: ${ten}\nNgười làm: ${n.ten}\nHạn: ${fmt(han)}\nXong nhớ gửi ảnh.${lienKet(id)}`;
+  const noi = N.giao(id, ten, n.ten, han) + lienKet(id);
   await bao(c, noi, [n.id]);
   return { id, noi };
 }
 export async function nhan(c, toi, id) {
   const v = await cuaToi(c, toi, id);
   if (v.trang_thai === 0) { await c.query("UPDATE viec SET trang_thai=1 WHERE id=$1", [id]); await ghi(c, id, toi, "Nhận việc"); }
-  return { noi: `${v.nguoi} đã nhận #${id} ${v.ten}.` };
+  return { noi: N.nhan(id, v.ten, v.nguoi) };
 }
 export async function tienDo(c, toi, id, p) {
   await cuaToi(c, toi, id);
   if (!Number.isInteger(p) || p < 0 || p > 100) throw new Loi("Tiến độ từ 0 đến 100.");
   await c.query("UPDATE viec SET tien_do=$2, trang_thai=1 WHERE id=$1", [id, p]);
   await ghi(c, id, toi, `Báo tiến độ ${p}%`);
-  return { noi: `Đã ghi #${id} đạt ${p}%.` };
+  return { noi: N.tienDo(id, p) };
 }
 export async function danhDau(c, toi, id, k, d) {
   const v = await cuaToi(c, toi, id);
@@ -104,8 +105,8 @@ async function canhBao(c, v, ids) {
   if (!ds.length) return "";
   await ghi(c, v.id, null, `Cảnh báo ${ds.length} ảnh có thể là ảnh cũ`);
   const liet = ds.slice(0, 5).map(n => "• 1 ảnh " + lyDoNghi(n)).join("\n") + (ds.length > 5 ? `\nvà ${ds.length - 5} ảnh khác` : "");
-  if (coBot()) for (const r of (await c.query("SELECT DISTINCT zalo_chat FROM nguoi WHERE vai='quan_ly' AND hoat_dong AND zalo_chat IS NOT NULL")).rows) await xepTin(c, r.zalo_chat, `Cảnh báo ảnh cũ, việc #${v.id} ${v.ten} của ${v.nguoi}:\n${liet}\nBạn xem lại trước khi duyệt.${lienKet(v.id)}`);
-  return `\nLưu ý: ${ds.length} ảnh có thể là ảnh cũ, quản lý sẽ thấy cảnh báo. Nếu gửi nhầm, bạn gửi thêm ảnh mới chụp.`;
+  if (coBot()) for (const r of (await c.query("SELECT DISTINCT zalo_chat FROM nguoi WHERE vai='quan_ly' AND hoat_dong AND zalo_chat IS NOT NULL")).rows) await xepTin(c, r.zalo_chat, `Ảnh ${v.nguoi} gửi cho #${v.id} ${v.ten} hình như là ảnh cũ:\n${liet}\nXem kỹ lại rồi hẵng duyệt nha.${lienKet(v.id)}`);
+  return `\nMà có ${ds.length} ảnh hình như là ảnh cũ, quản lý cũng thấy đó. Lỡ gửi nhầm thì chụp ảnh mới gửi thêm nha.`;
 }
 export async function themAnh(c, toi, id, dl, chup) {
   const v = await cuaToi(c, toi, id);
@@ -119,11 +120,11 @@ export async function nopAnh(c, toi, id, ds) {
   if (v.nguoi_id !== toi.id) throw new Loi(`#${id} là việc của ${v.nguoi}.`, 403);
   if (v.trang_thai === 3) throw new Loi(`#${id} đã hoàn thành.`, 409);
   const ids = []; for (const dl of nhan) ids.push((await luuAnh(c, v, toi, dl)).id);
-  const du = ds.length > nhan.length ? ` Tối đa ${ANH_MOI_LAN} ảnh nên bỏ ${ds.length - nhan.length} ảnh sau.` : "";
+  const du = ds.length > nhan.length ? ` Mỗi lần chỉ nhận ${ANH_MOI_LAN} ảnh nên ${ds.length - nhan.length} ảnh sau chưa lưu được.` : "";
   if (v.trang_thai === 2) {
     if (nhan.length) await ghi(c, id, toi, `Gửi thêm ${nhan.length} ảnh`);
     const cb = ids.length ? await canhBao(c, v, ids) : "";
-    return { noi: `Đã thêm ${nhan.length} ảnh vào #${id} ${v.ten}, tổng ${co + nhan.length} ảnh.${du}`, rieng: cb };
+    return { noi: N.themAnh(id, v.ten, nhan.length, co + nhan.length) + du, rieng: cb };
   }
   const r = await nop(c, toi, id); return { ...r, noi: r.noi + du };
 }
@@ -135,7 +136,7 @@ export async function xoaAnh(c, toi, anhId) {
   await c.query("DELETE FROM anh WHERE id=$1", [anhId]);
   return {};
 }
-export class ThieuAnh extends Loi { constructor(id) { super(`Cần ít nhất một ảnh mới báo xong #${id} được.`, 422); } }
+export class ThieuAnh extends Loi { constructor(id) { super(`Gửi ít nhất một ảnh rồi mới báo xong #${id} được nha.`, 422); } }
 export async function nop(c, toi, id) {
   const v = await cuaToi(c, toi, id);
   const n = await demAnh(c, v);
@@ -144,16 +145,16 @@ export async function nop(c, toi, id) {
   await c.query("UPDATE anh SET xoa_luc=now()+interval '48 hours' WHERE viec_id=$1 AND vong=$2 AND du_lieu IS NOT NULL", [id, v.vong]);
   await c.query("UPDATE nguoi SET cho_anh=NULL WHERE id=$1 AND cho_anh=$2", [toi.id, id]);
   await ghi(c, id, toi, `Báo xong, gửi ${n} ảnh`);
-  const noi = `${v.nguoi} báo xong #${id} ${v.ten}, có ${n} ảnh.\nQuản lý duyệt giúp.${lienKet(id)}`;
+  const noi = N.baoXong(id, v.ten, v.nguoi, n) + lienKet(id);
   await bao(c, noi, await quanLy(c));
-  return { noi: `Đã nộp #${id} kèm ${n} ảnh, chờ quản lý duyệt.`, rieng: await canhBao(c, v) };
+  return { noi: N.daNop(id, n), rieng: await canhBao(c, v) };
 }
 export async function duyet(c, toi, id) {
   laQL(toi); const v = await lay(c, id);
   if (v.trang_thai !== 2) throw new Loi(`#${id} chưa ở bước chờ duyệt.`, 409);
   await c.query("UPDATE viec SET trang_thai=3, xong_luc=now() WHERE id=$1", [id]);
   await ghi(c, id, toi, "Duyệt hoàn thành");
-  const noi = `#${id} ${v.ten} đã được duyệt. Cảm ơn ${v.nguoi}.`;
+  const noi = N.duyet(id, v.ten, v.nguoi);
   await bao(c, noi, [v.nguoi_id]);
   return { noi };
 }
@@ -162,7 +163,7 @@ export async function tra(c, toi, id, lyDo = "") {
   if (v.trang_thai !== 2) throw new Loi(`#${id} chưa ở bước chờ duyệt.`, 409);
   await c.query("UPDATE viec SET trang_thai=1, tien_do=$2, vong=vong+1, nop_luc=NULL, buoc=$3 WHERE id=$1", [id, v.buoc.length ? 0 : 75, JSON.stringify(v.buoc.map(b => ({ ...b, d: false })))]);
   await ghi(c, id, toi, "Trả lại" + (lyDo ? `: ${lyDo}` : ""));
-  const noi = `#${id} ${v.ten} cần làm lại.${lyDo ? `\nLý do: ${lyDo}` : ""}\n${v.nguoi} làm xong gửi ảnh mới giúp.${lienKet(id)}`;
+  const noi = N.tra(id, v.ten, v.nguoi, lyDo) + lienKet(id);
   await bao(c, noi, [v.nguoi_id]);
   return { noi };
 }
@@ -176,7 +177,7 @@ export async function sua(c, toi, id, { ten, nguoi_id, han }) {
   // Đổi người thì bắt đầu lại; ảnh cũ vẫn giữ nhưng không tính cho người mới.
   if (doi) await c.query("UPDATE viec SET trang_thai=0, tien_do=0, vong=vong+1, buoc=$2 WHERE id=$1", [id, JSON.stringify(v.buoc.map(b => ({ ...b, d: false })))]);
   await ghi(c, id, toi, doi ? `Sửa việc, chuyển từ ${v.nguoi} sang ${n.ten}` : "Sửa việc");
-  const noi = `#${id} vừa được sửa: ${ten}\nNgười làm: ${n.ten}\nHạn: ${fmt(han)}${lienKet(id)}`;
+  const noi = N.sua(id, ten, n.ten, han) + lienKet(id);
   await bao(c, noi, [n.id, v.nguoi_id]);
   return { noi };
 }
@@ -185,14 +186,14 @@ export async function huy(c, toi, id) {
   if (v.trang_thai === 3) throw new Loi("Việc đã hoàn thành thì không hủy được.", 409);
   await c.query("UPDATE viec SET huy=TRUE WHERE id=$1", [id]);
   await ghi(c, id, toi, "Hủy việc");
-  await bao(c, `#${id} ${v.ten} đã được hủy. ${v.nguoi} không cần làm nữa.`, [v.nguoi_id]);
+  await bao(c, N.huy(id, v.ten, v.nguoi), [v.nguoi_id]);
   return {};
 }
 export async function nhac(c, toi, id) {
   laQL(toi); const v = await lay(c, id);
   if (v.trang_thai > 1) throw new Loi("Việc này đã nộp rồi.", 409);
   if (!coBot()) throw new Loi("Chưa kết nối Zalo Bot.", 409);
-  if (!await bao(c, `Nhắc việc #${id}: ${v.ten}\nNgười làm: ${v.nguoi}, hạn ${fmt(v.han)}${lienKet(id)}`, [v.nguoi_id])) throw new Loi(`${v.nguoi} chưa ghép Zalo và app chưa có nhóm.`, 409);
+  if (!await bao(c, N.nhac(id, v.ten, v.nguoi, v.han) + lienKet(id), [v.nguoi_id])) throw new Loi(`${v.nguoi} chưa ghép Zalo và app chưa có nhóm.`, 409);
   await ghi(c, id, toi, "Nhắc việc qua Zalo");
   return {};
 }

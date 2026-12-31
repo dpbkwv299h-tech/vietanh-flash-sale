@@ -1,7 +1,7 @@
 // Việc lặp lại: lịch do quản lý đặt, app tự giao đúng giờ Việt Nam. Mỗi lịch giao tối đa một việc mỗi ngày.
 import { coBot } from "./zalo.js";
 import * as V from "./viec.js";
-import { fmt } from "./lenh.js";
+import * as N from "./loi-nhan.js";
 const { Loi, tx } = V, NGAY = 864e5;
 const luc = (ngay, gio) => new Date(`${ngay}T${gio}:00+07:00`);
 const ngayVN = d => new Date(+d + 7 * 36e5).toISOString().slice(0, 10);
@@ -63,8 +63,7 @@ export async function giaoLap(nay = new Date()) {
     const nhom = (await c.query("SELECT 1 FROM cau_hinh WHERE khoa='nhom'")).rowCount, lo = nhom ? [ds] : Object.values(Object.groupBy(ds, d => d.nguoi_id));
     for (const l of lo) for (let i = 0; i < l.length; i += 8) {
       const p = l.slice(i, i + 8), d = p[0];
-      await V.bao(c, p.length === 1 ? `Việc mới #${d.id}: ${d.ten}\nNgười làm: ${d.nguoi}\nHạn: ${fmt(d.han)}\nXong nhớ gửi ảnh.${V.lienKet(d.id)}`
-        : `Có ${p.length} việc mới:\n${p.map(x => `#${x.id} ${x.ten.slice(0, 90)}\n   ${x.nguoi}, hạn ${fmt(x.han)}`).join("\n")}\nXong nhớ gửi ảnh.${V.appUrl() ? "\n" + V.appUrl() : ""}`, [...new Set(p.map(x => x.nguoi_id))]);
+      await V.bao(c, p.length === 1 ? N.giao(d.id, d.ten, d.nguoi, d.han, nay) + V.lienKet(d.id) : N.giaoNhieu(p, nay) + (V.appUrl() ? "\n" + V.appUrl() : ""), [...new Set(p.map(x => x.nguoi_id))]);
     }
     return ds.length;
   });
