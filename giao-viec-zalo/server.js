@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import * as V from "./viec.js";
-import { bot, ketNoi, nhanTin, guiTin, nhacHan, gomSot } from "./bot.js";
+import { bot, ketNoi, nhanTin, guiTin, nhacHan, gomSot, thuTinSang } from "./bot.js";
 import * as K from "./kho-anh.js";
 import * as L from "./lap.js";
 import { coBot } from "./zalo.js";
@@ -155,6 +155,7 @@ api.post("/ma-zalo", lam(async (c, q) => {
   await c.query("UPDATE nguoi SET ma_zalo=$2 WHERE id=$1", [q.toi.id, ma]);
   return { ma, bot: bot.ten };
 }));
+api.post("/thu-tin-sang", lam((c, q) => { if (!coBot()) throw new Loi("Chưa kết nối Zalo Bot.", 409); return thuTinSang(c, q.toi); }));
 api.get("/ket-noi", ql, async (_req, res) => {
   const nhom = (await pool.query("SELECT 1 FROM cau_hinh WHERE khoa='nhom'")).rowCount > 0;
   const t = (await pool.query("SELECT count(*) FILTER (WHERE xong AND loi IS NULL)::int AS gui, count(*) FILTER (WHERE loi IS NOT NULL)::int AS hong, (array_agg(loi ORDER BY id DESC) FILTER (WHERE loi IS NOT NULL))[1] AS loi FROM tin_di WHERE luc>=date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh'")).rows[0];

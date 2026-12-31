@@ -132,6 +132,8 @@ export async function nhanTin(body) {
       } else if (l.loai === "viec") {
         const { rows } = await c.query("SELECT * FROM viec WHERE nguoi_id=$1 AND trang_thai<3 AND NOT huy ORDER BY han LIMIT 20", [toi.id]);
         r = { noi: rows.length ? `${toi.ten} còn ${rows.length} việc nha:\n` + rows.map(v => `#${v.id} ${v.ten}, ${v.trang_thai === 2 ? "chờ duyệt" : `${v.tien_do}%, ${v.han < new Date() ? "trễ rồi" : "trước " + N.gio(v.han)}`}`).join("\n") : `${toi.ten} hết việc rồi, chưa có gì mới nha.` };
+      } else if (l.loai === "sang") {
+        await thuTinSang(c, { ...toi, zalo_chat: nhom ? toi.zalo_chat : chat }); r = { noi: nhom ? `Mình nhắn riêng cho ${toi.ten} rồi nha.` : "" };
       } else if (l.loai === "giao") r = await V.giao(c, toi, l);
       else if (l.loai === "nhan") r = await V.nhan(c, toi, l.id);
       else if (l.loai === "tien_do") r = await V.tienDo(c, toi, l.id, l.p);
@@ -180,6 +182,12 @@ export async function guiTin() {
   } finally { dangGui = false; }
 }
 
+const viecMo = async c => (await c.query("SELECT v.*, n.ten AS nguoi, n.zalo_chat FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE v.trang_thai<3 AND NOT v.huy ORDER BY v.han")).rows;
+// Xem trước tin 8 giờ sáng của chính mình, không ảnh hưởng tin gửi lúc 8 giờ.
+export async function thuTinSang(c, toi) {
+  if (!toi.zalo_chat) throw new V.Loi("Nhắn riêng cho bot một câu trước đã, rồi thử lại nha.", 409);
+  await xepTin(c, toi.zalo_chat, N.buoiSang(toi, await viecMo(c), new Date(), V.appUrl()) || N.mauSang(toi));
+}
 export async function nhacHan(nay = new Date()) {
   const vn = new Date(+nay + 7 * 36e5), gio = vn.getUTCHours(), homNay = vn.toISOString().slice(0, 10);
   if (gio < 6 || gio >= 21 || !coBot()) return;
@@ -192,7 +200,7 @@ export async function nhacHan(nay = new Date()) {
     if (gio < 8 || gio >= 12) return;
     const moi = await c.query("INSERT INTO cau_hinh VALUES('ban_tin',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1 WHERE cau_hinh.gia_tri<>$1", [homNay]);
     if (!moi.rowCount) return;
-    const ds = (await c.query("SELECT v.*, n.ten AS nguoi, n.zalo_chat FROM viec v JOIN nguoi n ON n.id=v.nguoi_id WHERE v.trang_thai<3 AND NOT v.huy ORDER BY v.han")).rows;
+    const ds = await viecMo(c);
     for (const n of (await c.query("SELECT id, ten, vai, zalo_chat FROM nguoi WHERE hoat_dong AND zalo_chat IS NOT NULL ORDER BY id")).rows) {
       const noi = N.buoiSang(n, ds, nay, V.appUrl()); if (noi) await xepTin(c, n.zalo_chat, noi);
     }

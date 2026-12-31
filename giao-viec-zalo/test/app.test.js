@@ -245,6 +245,12 @@ test("toàn bộ luồng", async t => {
     for (const x of [a, b]) assert.equal((await goi(ql, "DELETE", "/lap/" + x)).s, 200);
     await giaoLap(T("2027-03-05T07:01")); assert.equal(await dem(), 3); assert.equal((await goi(ql, "GET", "/lap")).j.length, 0);
   });
+  await t.test("xem trước tin buổi sáng", async () => {
+    let n = tin.length; await gui("zH", "zH", "Tin sáng"); assert.equal((await nhan(/Chào buổi sáng Hoa/, n)).chat_id, "zH"); assert.equal(tin.slice(n).length, 1);
+    n = tin.length; await gui("zL", "G", "@Bot Giao Việc tin sáng"); await nhan(/nhắn riêng cho Lan/, n); assert.equal((await nhan(/Chào buổi sáng Lan/, n)).chat_id, "zL");
+    n = tin.length; assert.equal((await goi(ql, "POST", "/thu-tin-sang")).s, 200); assert.equal((await nhan(/Chào buổi sáng Lan/, n)).chat_id, "zL"); assert.equal((await goi(minh.ck, "POST", "/thu-tin-sang")).s, 409);
+    const m = (await import("../loi-nhan.js")).mauSang({ id: 1, ten: "Lan", vai: "quan_ly" }); assert.match(m, /không có thật/); for (const k of ["Đang trễ", "Hôm nay", "Sắp tới", "Chờ bạn duyệt", "nhóm đang trễ"]) assert.ok(m.includes(k), k);
+  });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);
     assert.equal((await goi(ql, "PATCH", "/viec/" + v3, { ten: "Đổi bảng giá", nguoi_id: minh.id, han })).s, 200);

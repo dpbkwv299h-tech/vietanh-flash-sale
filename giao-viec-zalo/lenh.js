@@ -38,6 +38,7 @@ export function docLenh(goc, { tenBot = "", nguoi = [], nay = new Date() } = {})
   if ((m = x.match(/^ma ([a-z0-9]{6})$/))) return { loai: "ma", ma: m[1].toUpperCase() };
   if (/^dung nhom nay$/.test(x)) return { loai: "nhom" };
   if (/^(viec|viec cua toi|viec toi)$/.test(x)) return { loai: "viec" };
+  if (/^(xem |thu )?tin (buoi )?sang$/.test(x)) return { loai: "sang" };
   if ((m = x.match(/^giao @?/))) {
     const phan = s.slice(m[0].length), bd = boDau(phan);
     const ai = nguoi.filter(n => bd.startsWith(boDau(n.ten) + " ")).sort((a, b) => b.ten.length - a.ten.length)[0];
@@ -55,6 +56,7 @@ export function docLenh(goc, { tenBot = "", nguoi = [], nay = new Date() } = {})
 
 export const GIUP = `Nhắn mình mấy câu này là được (12 là số việc):
 việc của tôi: xem còn việc gì
+tin sáng: xem trước tin 8 giờ sáng
 nhận 12: nhận việc
 12 60%: báo làm được 60%
 xong 12: báo xong, gửi ảnh kèm luôn

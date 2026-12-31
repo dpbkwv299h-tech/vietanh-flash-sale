@@ -63,3 +63,9 @@ export function buoiSang(ai, ds, nay, lien) {
 }
 // Người chưa nhắn riêng được thì nêu việc của họ trong nhóm.
 export const buoiSangNhom = (ds, nay, lien) => xep("Chào buổi sáng cả nhà! Mấy việc này nhớ giúp nha:", baMuc(ds.filter(v => v.trang_thai < 2), nay, "co"), lien ? `\n\nMở app: ${lien}` : "");
+// Đang không vướng việc gì mà muốn xem thử: gửi mẫu, nói rõ là ví dụ.
+export function mauSang(ai, nay = new Date()) {
+  const n = 864e5, h = g => new Date(Math.floor((+nay + 7 * 36e5) / n) * n - 7 * 36e5 + g * 36e5), sang = h(8), v = (id, ten, nguoi_id, nguoi, han, trang_thai = 0) => ({ id, ten, nguoi_id, nguoi, han, trang_thai });
+  return "Giờ bạn không vướng việc gì nên 8 giờ sáng mình sẽ không nhắn. Lúc có việc thì tin sẽ như ví dụ này (việc trong đây không có thật):\n\n"
+    + buoiSang(ai, [v(1, "Gửi báo giá", ai.id, ai.ten, h(17 - 48)), v(2, "Đổi bảng giá", ai.id, ai.ten, h(9)), v(3, "Kiểm kê hàng khô", ai.id, ai.ten, h(17 + 24)), v(4, "Vệ sinh tủ mát", -1, "Hoa", h(17), 2), v(5, "Dọn kho", -2, "Minh", h(17 - 24))], sang);
+}

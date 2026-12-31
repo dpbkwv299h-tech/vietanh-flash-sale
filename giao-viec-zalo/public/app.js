@@ -83,7 +83,7 @@ async function veKetNoi() {
   if (!QL()) return;
   await veNguoi();
   const k = await goi("GET", "/ket-noi"), o = (d, a, b) => `<div class="ng"><div><b>${a}</b><span class="mut">${b}</span></div><span class="tt ${d ? "" : "cho"}">${ico(d ? "ok" : "gio")}${d ? "Đã xong" : "Chưa xong"}</span></div>`;
-  $("kn").innerHTML = `<h2>Zalo Bot</h2>${o(k.co_ma && !k.loi_bot && k.ten !== null, "Mã bot", !k.co_ma ? "Thêm biến ZALO_BOT_TOKEN trên Railway" : k.loi_bot ? esc(k.loi_bot) : `Đã nối${k.ten ? ` với ${esc(k.ten)}` : ""}`)}${o(k.webhook, "Nhận tin từ Zalo", k.webhook ? "Tin nhắn chuyển về app này" : "Tự bật sau khi có mã bot")}${o(k.nhom, "Nhóm nhận thông báo", k.nhom ? "Việc mới và nhắc hạn báo vào nhóm. Nếu gửi nhóm hỏng, app nhắn riêng" : k.vao_nhom === false ? "Bot này chưa được phép vào nhóm, app sẽ nhắn riêng từng người" : "Trong Zalo Bot Creator, bấm Mời Bot vào nhóm, rồi nhắn trong nhóm: @Tên bot dùng nhóm này")}<p class="mut">Tháng này đã gửi ${k.gui} tin${k.hong ? `, ${k.hong} tin gặp lỗi. Lỗi gần nhất: ${esc(k.loi)}` : ""}.</p>`;
+  $("kn").innerHTML = `<h2>Zalo Bot</h2>${o(k.co_ma && !k.loi_bot && k.ten !== null, "Mã bot", !k.co_ma ? "Thêm biến ZALO_BOT_TOKEN trên Railway" : k.loi_bot ? esc(k.loi_bot) : `Đã nối${k.ten ? ` với ${esc(k.ten)}` : ""}`)}${o(k.webhook, "Nhận tin từ Zalo", k.webhook ? "Tin nhắn chuyển về app này" : "Tự bật sau khi có mã bot")}${o(k.nhom, "Nhóm nhận thông báo", k.nhom ? "Việc mới và nhắc hạn báo vào nhóm. Nếu gửi nhóm hỏng, app nhắn riêng" : k.vao_nhom === false ? "Bot này chưa được phép vào nhóm, app sẽ nhắn riêng từng người" : "Trong Zalo Bot Creator, bấm Mời Bot vào nhóm, rồi nhắn trong nhóm: @Tên bot dùng nhóm này")}<p class="mut">Tháng này đã gửi ${k.gui} tin${k.hong ? `, ${k.hong} tin gặp lỗi. Lỗi gần nhất: ${esc(k.loi)}` : ""}.</p><button id="tsang">Gửi thử tin buổi sáng cho tôi</button>`;
 }
 function veNguoi() {
   $("ng").innerHTML = `<h2>Thành viên</h2><form id="tn" class="them-ng"><input id="tnt" required maxlength="40" placeholder="Tên thành viên" aria-label="Tên thành viên"><select id="tnv" aria-label="Vai trò"><option value="nhan_vien">Nhân viên</option><option value="quan_ly">Quản lý</option></select><button class="main">Thêm</button></form>` +
@@ -145,6 +145,7 @@ document.addEventListener("click", e => {
   if (s.gk !== undefined) { const [a, z] = KHOANG[s.gk][1](); $("gtu").value = a; $("gden").value = z; return thu(() => napAnh()); }
   if (s.ga) return xemAnh(+s.ga);
   if (s.tv) return taiVe(s.tv.split(","));
+  if (b.id === "tsang") return thu(async () => { await goi("POST", "/thu-tin-sang"); noi("Đã gửi, mở Zalo xem tin của bot nha"); }, b);
   if (b.id === "gthem") return thu(() => napAnh(true), b);
   if (b.id === "gtai") return chon.size ? taiVe([...chon]) : thu(taiHet, b);
   if (s.id) return thu(() => chiTiet(+s.id), b);
