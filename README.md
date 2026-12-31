@@ -51,6 +51,4 @@ Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội du
 
 ### Đăng tin tự động vào nhóm Zalo
 
-`content-ctkm/dang-tin/dang_tin.cjs` là bot Zalo chạy riêng trên Railway: sáng gửi bản xem trước vào nhóm thử, đến giờ thì đăng vào nhóm khách. Nhắn trong nhóm thử `@Tên bot dừng` để hủy tin hôm đó, `lịch` để xem lịch. Cách cấu hình ghi ở đầu file. Mã bot chỉ nhập trong Railway; lịch, nội dung và ảnh nằm trong `content-ctkm/ket-qua/`, không đưa lên GitHub.
-
-Kiểm thử: `node --test content-ctkm/dang-tin/`
+Dùng mục Khuyến mãi của ứng dụng giao việc (nhánh `claude/ecstatic-maxwell-i42kts`, thư mục `giao-viec-zalo`), chọn kiểu "Đăng một lần, đúng ngày giờ".
