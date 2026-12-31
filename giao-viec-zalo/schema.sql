@@ -132,3 +132,10 @@ CREATE TABLE IF NOT EXISTS km_khung (ngay DATE, gio SMALLINT, PRIMARY KEY(ngay, 
 ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS anh TEXT;        -- đường dẫn ảnh gửi kèm
 ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS het TIMESTAMPTZ; -- quá giờ này thì không gửi nữa
 ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS san_pham TEXT NOT NULL DEFAULT ''; -- mỗi dòng một món kèm giá
+-- Bài đăng một lần đúng ngày giờ: dang_luc có giá trị thì không gửi theo khung 8, 12, 16 giờ nữa.
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS dang_luc TIMESTAMPTZ;
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS xem_luc TIMESTAMPTZ;   -- đã gửi bản xem trước cho quản lý
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS dang_xong TIMESTAMPTZ; -- đã xử lý, không đăng lại nữa
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS da_gui TIMESTAMPTZ;    -- Zalo báo đã nhận
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS dang_loi TEXT;
+ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS km_id INTEGER; -- bài đăng một lần: không chắc đã lên hay chưa thì không gửi lại

@@ -188,7 +188,7 @@ app.use((e, _req, res, _next) => {
 await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); await c.query(fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8")); });
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
-nen(async () => { if (await M.guiKhung()) await guiTin(); }, 20000); nen(() => M.donKM(), 36e5);
+nen(async () => { if (await M.guiKhung() + await M.guiDung()) await guiTin(); }, 20000); nen(() => M.donKM(), 36e5);
 nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (await L.giaoLap()) await guiTin(); }, 20000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
 const donAnh = () => K.vanConThieu().then(K.xoaCu); donAnh().catch(e => console.error("Dọn ảnh:", e.message)); nen(donAnh, 6e5);
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);

@@ -3,6 +3,7 @@ import * as V from "./viec.js";
 import { goi, taiAnh, coBot } from "./zalo.js";
 import { docLenh, GIUP } from "./lenh.js";
 import * as N from "./loi-nhan.js";
+import { ketQua } from "./khuyen-mai.js";
 const { pool, tx, xepTin } = V;
 export const bot = { ten: "", vaoNhom: null, loi: null, webhook: false };
 const sai = new Map();
@@ -178,6 +179,10 @@ export async function nhanTin(body) {
 
 // Có ảnh thì gửi ảnh kèm chữ. Zalo không nhận ảnh thì gửi chữ kèm đường dẫn xem ảnh.
 async function guiMot(t) {
+  if (t.km_id && t.anh) { // bài đăng một lần: phải có ảnh, không đổi sang gửi chữ
+    if (!V.appUrl()) throw new Error("App chưa có địa chỉ công khai nên Zalo không tải được ảnh");
+    return goi("sendPhoto", { chat_id: t.chat, photo: V.appUrl() + t.anh, caption: t.noi_dung }, 45000);
+  }
   if (t.anh && V.appUrl()) {
     try { return await goi("sendPhoto", { chat_id: t.chat, photo: V.appUrl() + t.anh, caption: t.noi_dung }); }
     catch (e) { if (e.thuLai && t.lan < 3) throw e; console.error("Gửi ảnh khuyến mãi:", e.message); }
@@ -194,9 +199,11 @@ export async function guiTin() {
       const t = (await pool.query(`UPDATE tin_di SET lan=lan+1, gui_sau=now()+interval '1 minute' WHERE id=(
         SELECT id FROM tin_di WHERE NOT xong AND gui_sau<=now() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`)).rows[0];
       if (!t) return;
-      if (Date.now() - t.luc > 12 * 36e5 || (t.het && Date.now() > t.het)) { await pool.query("UPDATE tin_di SET xong=TRUE, loi=COALESCE(loi,'Quá giờ gửi') WHERE id=$1", [t.id]); continue; }
-      try { await guiMot(t); await pool.query("UPDATE tin_di SET xong=TRUE, loi=NULL WHERE id=$1", [t.id]); }
+      if (Date.now() - t.luc > 12 * 36e5 || (t.het && Date.now() > t.het)) { await pool.query("UPDATE tin_di SET xong=TRUE, loi=COALESCE(loi,'Quá giờ gửi') WHERE id=$1", [t.id]); if (t.km_id) await tx(c => ketQua(c, t, "Quá giờ gửi", t.lan > 1 && !t.loi)); continue; }
+      if (t.km_id && t.lan > 1 && !t.loi) { await tx(c => ketQua(c, t, "App khởi động lại đúng lúc đang gửi", true)); continue; }
+      try { await guiMot(t); if (t.km_id) await tx(c => ketQua(c, t)); else await pool.query("UPDATE tin_di SET xong=TRUE, loi=NULL WHERE id=$1", [t.id]); }
       catch (e) {
+        if (t.km_id && (e.ma !== 429 || t.lan >= 4)) { await tx(c => ketQua(c, t, e.message, !!e.thuLai && e.ma !== 429)); continue; }
         const thoi = !e.thuLai || t.lan >= 4;
         await tx(async c => {
           await c.query("UPDATE tin_di SET xong=$2, loi=$3, gui_sau=now()+$4*interval '1 minute' WHERE id=$1", [t.id, thoi, e.message, t.lan * 2]);

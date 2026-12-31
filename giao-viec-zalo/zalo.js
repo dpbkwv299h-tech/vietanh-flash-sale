@@ -2,15 +2,15 @@
 const GOC = process.env.ZALO_API || "https://bot-api.zaloplatforms.com";
 export const coBot = () => !!process.env.ZALO_BOT_TOKEN;
 
-export async function goi(ten, body = {}) {
+export async function goi(ten, body = {}, cho = 15000) {
   let r, j;
   try {
-    r = await fetch(`${GOC}/bot${process.env.ZALO_BOT_TOKEN}/${ten}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+    r = await fetch(`${GOC}/bot${process.env.ZALO_BOT_TOKEN}/${ten}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(cho) });
     j = await r.json().catch(() => null);
   } catch { throw Object.assign(new Error("Không kết nối được Zalo"), { thuLai: true }); }
   if (r.ok && j?.ok) return j.result;
   const ma = j?.error_code ?? r.status;
-  throw Object.assign(new Error(`Zalo báo lỗi ${ma}: ${String(j?.description || "không rõ").slice(0, 200)}`), { thuLai: ma === 429 || ma === 408 || ma >= 500 });
+  throw Object.assign(new Error(`Zalo báo lỗi ${ma}: ${String(j?.description || "không rõ").slice(0, 200)}`), { ma, thuLai: ma === 429 || ma === 408 || ma >= 500 });
 }
 
 // Thử https trước. Chỉ dùng http với máy chủ ảnh của Zalo.
