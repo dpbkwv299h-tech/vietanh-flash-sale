@@ -99,6 +99,19 @@ export async function nhanTin(body) {
   const traLoi = noi => tx(c => xepTin(c, chat, noi));
   const nguoi = (await pool.query("SELECT * FROM nguoi WHERE hoat_dong")).rows, toi = nguoi.find(n => n.zalo_id === zid);
   const l = docLenh(String(m.text ?? m.caption ?? ""), { tenBot: bot.ten, nguoi });
+  const ch = Object.fromEntries((await pool.query("SELECT khoa, gia_tri FROM cau_hinh WHERE khoa IN ('nhom','nhom_km')")).rows.map(r => [r.khoa, r.gia_tri]));
+  // Nhóm khách hàng: bot chỉ gửi khuyến mãi, không trả lời gì về việc nội bộ, kể cả khi nhân viên gọi.
+  if (nhom && (chat === ch.nhom_km || l.loai === "nhom_km")) {
+    if (toi?.vai !== "quan_ly") return;
+    if (l.loai === "nhom_km") {
+      if (chat === ch.nhom) return traLoi("Nhóm này đang dùng để giao việc rồi, chọn nhóm khác gửi khuyến mãi nha.");
+      await pool.query("INSERT INTO cau_hinh VALUES('nhom_km',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1", [chat]);
+      return traLoi("Ok, từ giờ mình gửi khuyến mãi vào nhóm này nha.");
+    }
+    if (l.loai === "tat_km") { await pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'"); return traLoi("Ok, mình ngừng gửi khuyến mãi ở đây nha."); }
+    return;
+  }
+  if (nhom && !toi && chat !== ch.nhom) return; // nhóm lạ, người lạ: im lặng
   if (toi && !nhom && toi.zalo_chat !== chat) await pool.query("UPDATE nguoi SET zalo_chat=$2 WHERE id=$1", [toi.id, chat]);
 
   if (!laAnh && u.event_name !== "message.text.received") {
@@ -127,11 +140,14 @@ export async function nhanTin(body) {
       if (l.loai === "nhom") {
         if (!nhom) throw new V.Loi("Câu này phải nhắn trong nhóm nha.");
         if (toi.vai !== "quan_ly") throw new V.Loi("Cái này để quản lý chọn nha.");
+        if (ch.nhom && ch.nhom !== chat && !l.doi) throw new V.Loi("Nhóm giao việc đang là nhóm khác. Muốn chuyển hẳn sang đây thì nhắn: đổi nhóm việc sang đây. Còn nếu đây là nhóm khách thì nhắn: dùng nhóm này gửi khuyến mãi.");
         await c.query("INSERT INTO cau_hinh VALUES('nhom',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1", [chat]);
         r = { noi: "Ok, từ giờ có việc gì mình nhắn vào nhóm này nha." };
       } else if (l.loai === "viec") {
         const { rows } = await c.query("SELECT * FROM viec WHERE nguoi_id=$1 AND trang_thai<3 AND NOT huy ORDER BY han LIMIT 20", [toi.id]);
         r = { noi: rows.length ? `${toi.ten} còn ${rows.length} việc nha:\n` + rows.map(v => `#${v.id} ${v.ten}, ${v.trang_thai === 2 ? "chờ duyệt" : `${v.tien_do}%, ${v.han < new Date() ? "trễ rồi" : "trước " + N.gio(v.han)}`}`).join("\n") : `${toi.ten} hết việc rồi, chưa có gì mới nha.` };
+      } else if (l.loai === "nhom_km" || l.loai === "tat_km") {
+        r = { noi: "Câu này quản lý nhắn trong nhóm khuyến mãi nha." };
       } else if (l.loai === "sang") {
         await thuTinSang(c, { ...toi, zalo_chat: nhom ? toi.zalo_chat : chat }); r = { noi: nhom ? `Mình nhắn riêng cho ${toi.ten} rồi nha.` : "" };
       } else if (l.loai === "giao") r = await V.giao(c, toi, l);

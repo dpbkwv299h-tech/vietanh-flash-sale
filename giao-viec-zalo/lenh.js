@@ -37,6 +37,9 @@ export function docLenh(goc, { tenBot = "", nguoi = [], nay = new Date() } = {})
   let m;
   if ((m = x.match(/^ma ([a-z0-9]{6})$/))) return { loai: "ma", ma: m[1].toUpperCase() };
   if (/^dung nhom nay$/.test(x)) return { loai: "nhom" };
+  if (/^doi nhom viec sang day$/.test(x)) return { loai: "nhom", doi: true };
+  if (/^dung nhom nay (de )?(gui )?khuyen mai$/.test(x)) return { loai: "nhom_km" };
+  if (/^(ngung|dung|tat) (gui )?khuyen mai$/.test(x)) return { loai: "tat_km" };
   if (/^(viec|viec cua toi|viec toi)$/.test(x)) return { loai: "viec" };
   if (/^(xem |thu )?tin (buoi )?sang$/.test(x)) return { loai: "sang" };
   if ((m = x.match(/^giao @?/))) {

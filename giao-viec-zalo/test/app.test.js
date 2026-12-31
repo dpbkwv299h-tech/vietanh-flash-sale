@@ -251,6 +251,16 @@ test("toàn bộ luồng", async t => {
     n = tin.length; assert.equal((await goi(ql, "POST", "/thu-tin-sang")).s, 200); assert.equal((await nhan(/Chào buổi sáng Lan/, n)).chat_id, "zL"); assert.equal((await goi(minh.ck, "POST", "/thu-tin-sang")).s, 409);
     const m = (await import("../loi-nhan.js")).mauSang({ id: 1, ten: "Lan", vai: "quan_ly" }); assert.match(m, /không có thật/); for (const k of ["Đang trễ", "Hôm nay", "Sắp tới", "Chờ bạn duyệt", "nhóm đang trễ"]) assert.ok(m.includes(k), k);
   });
+  await t.test("nhóm khách hàng tách khỏi nhóm việc", async () => {
+    const K = async (tu, text, them) => { const n = tin.length; await gui(tu, "KH", text, { chat: { id: "KH", chat_type: "GROUP" }, ...them }); await gui(tu === "la" ? "zH" : tu, "zH2", "việc của tôi"); await cho(() => tin.slice(n).find(m => m.chat_id === "zH2")); return tin.slice(n).filter(m => m.chat_id === "KH").map(m => m.text); };
+    const cu = (await V.pool.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom'")).rows[0].gia_tri;
+    assert.deepEqual(await K("la", "@Bot Giao Việc xin chào"), []);
+    assert.match((await K("zL", "@Bot Giao Việc dùng nhóm này"))[0], /đang là nhóm khác/); assert.equal((await V.pool.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom'")).rows[0].gia_tri, cu, "không lộ việc sang nhóm mới");
+    assert.deepEqual(await K("zH", "@Bot Giao Việc dùng nhóm này gửi khuyến mãi"), []);
+    assert.match((await K("zL", "@Bot Giao Việc dùng nhóm này gửi khuyến mãi"))[0], /gửi khuyến mãi vào nhóm này/);
+    for (const [a, b] of [["zL", "việc của tôi"], ["zH", "việc của tôi"], ["zL", "tin sáng"], ["la", "giá bao nhiêu"], ["zL", "dùng nhóm này"]]) assert.deepEqual(await K(a, "@Bot Giao Việc " + b), [], b);
+    assert.match((await K("zL", "@Bot Giao Việc ngừng gửi khuyến mãi"))[0], /ngừng gửi/);
+  });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);
     assert.equal((await goi(ql, "PATCH", "/viec/" + v3, { ten: "Đổi bảng giá", nguoi_id: minh.id, han })).s, 200);
