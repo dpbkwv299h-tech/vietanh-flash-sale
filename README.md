@@ -48,3 +48,9 @@ Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội du
 - Nền và logo của mẫu ảnh: `content-ctkm/mau/`
 - Font Be Vietnam Pro và Lobster trong `content-ctkm/font/` theo giấy phép OFL
 - Bài đã lưu nằm ở `content-ctkm/ket-qua/`, được `.gitignore` chặn.
+
+### Đăng tin tự động vào nhóm Zalo
+
+`content-ctkm/dang-tin/dang_tin.cjs` là bot Zalo chạy riêng trên Railway: sáng gửi bản xem trước vào nhóm thử, đến giờ thì đăng vào nhóm khách. Nhắn trong nhóm thử `@Tên bot dừng` để hủy tin hôm đó, `lịch` để xem lịch. Cách cấu hình ghi ở đầu file. Mã bot chỉ nhập trong Railway; lịch, nội dung và ảnh nằm trong `content-ctkm/ket-qua/`, không đưa lên GitHub.
+
+Kiểm thử: `node --test content-ctkm/dang-tin/`
