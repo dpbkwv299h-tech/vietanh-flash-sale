@@ -179,7 +179,7 @@ document.addEventListener("submit", e => {
   thu(async () => {
     if (f.id === "fv") { const b = { ten: $("ft").value, nguoi_id: +$("fw").value, han: han() }; if (dangMo) { if ($("fd").value === oGio(viec(dangMo).han)) b.han = viec(dangMo).han; await goi("PATCH", "/viec/" + dangMo, b); } else await goi("POST", "/viec", { ...b, buoc: $("fc").value.split("\n").map(x => x.trim()).filter(Boolean) }); $("dlg").close(); await nap(); noi(dangMo ? "Đã lưu" : "Đã giao việc"); }
     else if (f.id === "fk") {
-      const id0 = f.dataset.l, tep = $("kf").files[0], anh = tep && await thuNho(tep, 2000, .86), d = { ten: $("kt").value, noi_dung: $("kd").value, tu: $("ktu").value, den: $("kden").value };
+      const id0 = f.dataset.l, tep = $("kf").files[0], anh = tep && await thuNho(tep, 2000, .86), d = { ten: $("kt").value, noi_dung: $("kd").value, san_pham: $("ks").value, dia_chi: $("kdc").value, tu: $("ktu").value, den: $("kden").value };
       // Có ảnh mới thì tắt trong lúc tải lên, để bot không gửi bản thiếu ảnh.
       const cu = id0 ? KM.ds.find(k => k.id == id0).bat : true, id = id0 || (await goi("POST", "/km", { ...d, bat: !anh })).id; f.dataset.l = id;
       if (!KM.ds.some(k => k.id == id)) KM.ds.push({ ...d, id, bat: true });
@@ -217,17 +217,28 @@ async function napKM() {
   const tt = k => k.het ? "Đã hết hạn" : !k.bat ? "Đang tạm dừng" : k.tu > nay ? "Chưa bắt đầu" : "Đang gửi";
   $("kmb").innerHTML = (KM.nhom ? "" : `<div class="canh">${ico("canh")}<div><b>Chưa chọn nhóm khách</b><p>Mời bot vào nhóm khách, rồi bạn nhắn trong nhóm đó: @Tên bot dùng nhóm này gửi khuyến mãi</p></div></div>`)
     + `<div class="the"><h2>${KM.hom_nay ? "Lịch gửi hôm nay" : "Lịch gửi ngày mai"}</h2><div class="khung">${KM.lich.map(l => `<div class="${l.qua ? "qua" : ""}"><b>${l.gio} giờ</b><span>${l.ten.map(esc).join("<br>") || "Không có"}</span></div>`).join("")}</div></div>`
-    + (KM.ds.map(k => `<article class="the kmi ${k.het || !k.bat ? "tat" : ""}">${k.ma_anh ? `<a href="/km/${k.ma_anh}.jpg" target="_blank" rel="noopener"><img src="/km/${k.ma_anh}.jpg" alt="Ảnh ${esc(k.ten)}" loading="lazy"></a>` : ""}<div><h3>${esc(k.ten)}</h3><p class="mut">${ngN(k.tu)} đến ${ngN(k.den)}. ${tt(k)}</p>${k.noi_dung ? `<p class="nd">${esc(k.noi_dung)}</p>` : ""}<div class="acts"><button data-tkm="${k.id}">Gửi thử cho tôi</button>${k.het || !KM.nhom ? "" : `<button data-gkm="${k.id}">Gửi nhóm ngay</button>`}${k.het ? "" : `<button data-bkm="${k.id}">${k.bat ? "Tạm dừng" : "Bật lại"}</button>`}<button data-skm="${k.id}">Sửa</button></div></div></article>`).join("") || '<p class="trong">Chưa có khuyến mãi nào. Bấm Thêm để nhập chương trình đầu tiên.</p>');
+    + (KM.ds.map(k => `<article class="the kmi ${k.het || !k.bat ? "tat" : ""}">${k.ma_anh ? `<a href="/km/${k.ma_anh}.jpg" target="_blank" rel="noopener"><img src="/km/${k.ma_anh}.jpg" alt="Ảnh ${esc(k.ten)}" loading="lazy"></a>` : ""}<div><h3>${esc(k.ten)}</h3><p class="mut">${ngN(k.tu)} đến ${ngN(k.den)}. ${tt(k)}</p>${k.san_pham || k.noi_dung ? `<p class="nd">${esc([k.san_pham, k.noi_dung].filter(Boolean).join("\n"))}</p>` : ""}<div class="acts"><button data-tkm="${k.id}">Gửi thử cho tôi</button>${k.het || !KM.nhom ? "" : `<button data-gkm="${k.id}">Gửi nhóm ngay</button>`}${k.het ? "" : `<button data-bkm="${k.id}">${k.bat ? "Tạm dừng" : "Bật lại"}</button>`}<button data-skm="${k.id}">Sửa</button></div></div></article>`).join("") || '<p class="trong">Chưa có khuyến mãi nào. Bấm Thêm để nhập chương trình đầu tiên.</p>');
 }
 function formKM(k = {}) {
   dangMo = null; boAnhKM = false; const nay = ngayVN(Date.now());
   hopThoai(`<form id="fk" ${k.id ? `data-l="${k.id}"` : ""}><h2 id="dh">${k.id ? "Sửa khuyến mãi" : "Thêm khuyến mãi"}</h2><label for="kt">Tên khuyến mãi</label><input id="kt" required maxlength="120" placeholder="Ví dụ: Rau củ giảm 20%" value="${esc(k.ten)}">
-  <label for="kd">Nội dung cho khách đọc (không bắt buộc)</label><textarea id="kd" maxlength="1200" rows="5">${esc(k.noi_dung)}</textarea>
+  <label for="ks">Món và giá, mỗi dòng một món</label><textarea id="ks" rows="5" placeholder="Cà chua: 15.000đ/kg&#10;Dưa leo: 12.000đ/kg">${esc(k.san_pham)}</textarea>
+  <label for="kd">Ghi thêm (không bắt buộc)</label><textarea id="kd" maxlength="1200" rows="2" placeholder="Ví dụ: Mua từ 2 món mới được giảm">${esc(k.noi_dung)}</textarea>
   <div class="two"><div><label for="ktu">Bắt đầu</label><input type="date" id="ktu" required value="${k.tu ?? nay}"></div><div><label for="kden">Kết thúc</label><input type="date" id="kden" required value="${k.den ?? ngayVN(Date.now() + 6 * 864e5)}"></div></div>
+  <label for="kdc">Địa chỉ cửa hàng (dùng chung cho mọi bài)</label><input id="kdc" maxlength="150" value="${esc(KM.dia_chi)}">
   <label class="them"><input type="file" id="kf" accept="image/*">${ico("anh")}<span>${k.ma_anh ? "Đổi ảnh poster" : "Chọn ảnh poster (không bắt buộc)"}</span></label>
   <div id="kxem" ${k.ma_anh ? "" : "hidden"}><img class="anhlon" alt="Ảnh poster" ${k.ma_anh ? `src="/km/${k.ma_anh}.jpg"` : ""}><button type="button" id="kboa" style="margin-top:8px">Bỏ ảnh</button></div>
+  <h3>Khách sẽ thấy</h3><div class="bai" id="kbai" aria-live="polite">Nhập tên khuyến mãi để xem bài.</div>
   <div class="acts"><button class="main">Lưu</button><button type="button" data-a="dong">Đóng</button>${k.id ? `<button type="button" class="nguy" data-xkm="${k.id}">Xóa</button>` : ""}</div></form>`);
+  xemKM();
 }
+let luotKM = 0, choKM;
+async function xemKM() {
+  if (!$("fk") || !$("kt").value.trim()) return; const so = ++luotKM; let r;
+  try { r = (await goi("POST", "/km/xem", { ten: $("kt").value, noi_dung: $("kd").value, san_pham: $("ks").value, dia_chi: $("kdc").value, tu: $("ktu").value, den: $("kden").value })).noi; } catch (e) { r = e.message; }
+  if (so === luotKM && $("kbai")) $("kbai").textContent = r;
+}
+document.addEventListener("input", e => { if (e.target.closest?.("#fk") && e.target.id !== "kf") { clearTimeout(choKM); choKM = setTimeout(xemKM, 300); } });
 document.addEventListener("change", e => { if (e.target.id === "kf" && e.target.files[0]) { $("kxem").hidden = false; $("kxem").firstElementChild.src = URL.createObjectURL(e.target.files[0]); boAnhKM = false; } });
 
 // Việc lặp lại (chỉ quản lý)

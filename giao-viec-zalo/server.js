@@ -133,6 +133,7 @@ api.delete("/lap/:id", ql, lam((c, q) => L.xoa(c, q.params.id)));
 
 api.get("/km", ql, async (_req, res) => res.json(await M.danhSach(pool)));
 api.post("/km", ql, json, lam((c, q) => M.them(c, q.toi, q.body ?? {})));
+api.post("/km/xem", ql, json, (req, res) => res.json(M.xemTruoc(req.body ?? {})));
 api.patch("/km/:id", ql, json, lam((c, q) => M.sua(c, q.params.id, q.body ?? {})));
 api.delete("/km/:id", ql, lam((c, q) => M.xoa(c, q.params.id)));
 api.post("/km/:id/anh", ql, express.raw({ type: "image/*", limit: V.ANH_TOI_DA }), lam((c, q) => M.datAnh(c, q.params.id, q.body)));

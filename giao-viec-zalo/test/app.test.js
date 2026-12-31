@@ -50,7 +50,8 @@ test("chia khuyến mãi", async () => {
   const { chia } = await import("../khuyen-mai.js"), { tinKM } = await import("../loi-nhan.js"), d = "2027-01-02", c = n => chia(Array.from({ length: n }, (_, i) => i), d);
   assert.deepEqual(c(0), [[], [], []]); assert.deepEqual(c(1), [[0], [0], [0]]); assert.deepEqual(c(2).map(x => x.length), [1, 1, 1]); assert.equal(new Set(c(2).flat()).size, 2);
   assert.equal(new Set(c(3).flat()).size, 3); assert.deepEqual(c(4).map(x => x.length), [2, 1, 1]); assert.equal(new Set(c(4).flat()).size, 4);
-  const k = { ten: "Rau giảm 20%", noi_dung: "Mua 2 tặng 1", tu: "2027-01-01", den: "2027-01-05" }; assert.match(tinKM(k, 0, d), /Rau giảm 20%\nMua 2 tặng 1\n\nKhuyến mãi tới hết ngày 5\/1/); assert.match(tinKM(k, 2, "2027-01-05"), /ngày cuối/); assert.match(tinKM(k, 1, "2027-01-04"), /ngày mai thôi/);
+  const k = { ten: "Rau giảm 20%", noi_dung: "Mua 2 tặng 1", tu: "2027-01-01", den: "2027-01-05" }; assert.match(tinKM(k, 0, d), /^🥬 RAU GIẢM 20%\n[^\n]+\n\nMua 2 tặng 1\n\n⏰ Tới hết ngày 5\/1$/); assert.match(tinKM(k, 2, "2027-01-05"), /ngày cuối/); assert.equal(tinKM({ ...k, noi_dung: "", san_pham: "Cà chua: 15.000đ\nCá basa: 50.000đ\nXe đạp: 1đ" }, 2, d, false, "101 PVC"), "🥬 RAU GIẢM 20%\n\n🍅 Cà chua: 15.000đ\n🐟 Cá basa: 50.000đ\n🛒 Xe đạp: 1đ\n\n⏰ Tới hết ngày 5/1\n📍 101 PVC");
+  const { hinh } = await import("../loi-nhan.js"); for (const [t, h] of [["Cà phê sữa", "☕"], ["Bánh mì", "🥖"], ["Nước mắm", "🍳"], ["Cam sành", "🍊"], ["Cải thìa", "🥬"], ["Xà bông cục", "🧼"], ["Sữa tươi", "🥛"]]) assert.equal(hinh(t), h, t); assert.match(tinKM(k, 1, "2027-01-04"), /ngày mai thôi/);
 });
 
 test("lịch lặp lại", async () => {
@@ -276,9 +277,11 @@ test("toàn bộ luồng", async t => {
     const a = (await goi(ql, "POST", "/km", m)).j.id; assert.equal((await goi(ql, "POST", `/km/${a}/gui`)).s, 409, "chưa chọn nhóm");
     assert.equal((await goi(ql, "POST", `/km/${a}/anh`, Buffer.from("x"), "image/jpeg")).s, 400); assert.equal((await goi(ql, "POST", `/km/${a}/anh`, JPG, "image/jpeg")).s, 200);
     const k = (await goi(ql, "GET", "/km")).j; assert.equal(k.nhom, false); assert.equal(k.lich.length, 3); const anh = await fetch(`${goc}/km/${k.ds[0].ma_anh}.jpg`); assert.equal(anh.status, 200); assert.equal((await anh.arrayBuffer()).byteLength, JPG.length); assert.equal((await fetch(goc + "/km/khong-co.jpg")).status, 404);
-    let n = tin.length; assert.equal((await goi(ql, "POST", `/km/${a}/thu`)).s, 200); let x = await nhan(/Rau giảm 20%/, n); assert.equal(x.chat_id, "zL"); assert.equal(x.photo, `${goc}/km/${k.ds[0].ma_anh}.jpg`);
-    hongAnh = true; n = tin.length; await goi(ql, "POST", `/km/${a}/thu`); x = await nhan(/Rau giảm 20%/, n); assert.match(x.text, /Xem ảnh: http/); assert.equal(x.photo, undefined); hongAnh = false;
-    await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); const dem = async () => +(await V.pool.query("SELECT count(*) FROM tin_di WHERE chat='KH' AND noi_dung LIKE '%Rau giảm%'")).rows[0].count;
+    let n = tin.length; assert.equal((await goi(ql, "POST", `/km/${a}/thu`)).s, 200); let x = await nhan(/RAU GIẢM 20%/, n); assert.equal(x.chat_id, "zL"); assert.equal(x.photo, `${goc}/km/${k.ds[0].ma_anh}.jpg`);
+    assert.equal((await goi(hoa.ck, "POST", "/km/xem", m)).s, 403); assert.match((await goi(ql, "POST", "/km/xem", { ...m, san_pham: "Cà chua: 15k", dia_chi: "101 PVC" })).j.noi, /🍅 Cà chua: 15k[^]*📍 101 PVC/); assert.equal((await goi(ql, "POST", "/km/xem", { ...m, san_pham: "x\n".repeat(21) })).s, 400);
+    assert.equal((await goi(ql, "PATCH", "/km/" + a, { san_pham: "Dưa leo: 12k", dia_chi: "101 PVC" })).s, 200); n = tin.length; await goi(ql, "POST", `/km/${a}/thu`); assert.match((await nhan(/Dưa leo/, n)).text, /🥒 Dưa leo: 12k[^]*📍 101 PVC/);
+    hongAnh = true; n = tin.length; await goi(ql, "POST", `/km/${a}/thu`); x = await nhan(/RAU GIẢM 20%/, n); assert.match(x.text, /Xem ảnh: http/); assert.equal(x.photo, undefined); hongAnh = false;
+    await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); const dem = async () => +(await V.pool.query("SELECT count(*) FROM tin_di WHERE chat='KH' AND noi_dung LIKE '%RAU GIẢM%'")).rows[0].count;
     assert.equal(await M.guiKhung(T("2027-05-01T07:59")), 0); assert.deepEqual((await Promise.all([M.guiKhung(T("2027-05-01T08:00")), M.guiKhung(T("2027-05-01T08:00"))])).sort(), [0, 1]); assert.equal(await M.guiKhung(T("2027-05-01T08:20")), 0);
     assert.equal(await M.guiKhung(T("2027-05-01T12:50")), 0, "trễ quá thì bỏ"); assert.equal(await M.guiKhung(T("2027-05-01T16:10")), 1); assert.equal(await dem(), 2);
     await goi(ql, "PATCH", "/km/" + a, { bat: false }); assert.equal(await M.guiKhung(T("2027-05-02T08:00")), 0); await goi(ql, "PATCH", "/km/" + a, { bat: true }); assert.equal(await M.guiKhung(T("2027-05-02T08:01")), 0, "bật lại giữa khung thì đợi khung sau"); assert.equal(await M.guiKhung(T("2100-01-01T08:00")), 0, "hết hạn");

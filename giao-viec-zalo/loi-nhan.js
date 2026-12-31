@@ -69,10 +69,22 @@ export function mauSang(ai, nay = new Date()) {
   return "Giờ bạn không vướng việc gì nên 8 giờ sáng mình sẽ không nhắn. Lúc có việc thì tin sẽ như ví dụ này (việc trong đây không có thật):\n\n"
     + buoiSang(ai, [v(1, "Gửi báo giá", ai.id, ai.ten, h(17 - 48)), v(2, "Đổi bảng giá", ai.id, ai.ten, h(9)), v(3, "Kiểm kê hàng khô", ai.id, ai.ten, h(17 + 24)), v(4, "Vệ sinh tủ mát", -1, "Hoa", h(17), 2), v(5, "Dọn kho", -2, "Minh", h(17 - 24))], sang);
 }
-// Tin khuyến mãi cho khách. khung: 0 sáng, 1 trưa, 2 chiều.
-const MO = [["Chào buổi sáng cả nhà! Hôm nay có khuyến mãi này nha:", "Sáng nay ghé nhà mình có cái này hời nè cả nhà:"], ["Trưa rồi cả nhà ơi, xem thử khuyến mãi này nha:", "Tranh thủ giờ trưa ngó qua khuyến mãi này nha cả nhà:"], ["Chiều nay đi chợ nhớ ghé nha cả nhà:", "Cả nhà ơi, chiều về tiện đường ghé mua cái này nha:"]];
-export function tinKM(k, khung, ngay, dau = true) {
+// Tin khuyến mãi cho khách: tên in hoa, một câu rủ, từng món kèm giá, hạn, địa chỉ. Giá lấy nguyên văn quản lý nhập.
+const HINH = [["cà chua", "🍅"], ["dưa leo|dưa chuột", "🥒"], ["cà rốt|củ cải", "🥕"], ["cà tím", "🍆"], ["bắp cải|cải|rau|xà lách|salad", "🥬"], ["bông cải|súp lơ", "🥦"], ["khoai", "🥔"], ["bắp|ngô", "🌽"], ["hành|tỏi", "🧅"], ["ớt", "🌶️"], ["nấm", "🍄"], ["bí", "🎃"],
+  ["dưa hấu", "🍉"], ["chuối", "🍌"], ["táo", "🍎"], ["cam|quýt|bưởi", "🍊"], ["chanh", "🍋"], ["nho", "🍇"], ["xoài", "🥭"], ["dâu", "🍓"], ["thơm|dứa", "🍍"], ["trái cây", "🍎"],
+  ["trứng", "🥚"], ["gà|vịt", "🍗"], ["heo|bò|thịt|sườn|ba rọi|xúc xích", "🥩"], ["tôm", "🦐"], ["mực", "🦑"], ["cua|ghẹ", "🦀"], ["cá", "🐟"], ["gạo|cơm", "🍚"], ["mì|bún|phở|miến|hủ tiếu", "🍜"], ["bánh mì", "🥖"], ["bánh|kẹo", "🍪"],
+  ["sữa", "🥛"], ["cà phê", "☕"], ["trà", "🍵"], ["bia", "🍺"], ["nước ngọt|nước suối|nước|coca|pepsi", "🥤"], ["dầu ăn|nước mắm|nước tương|gia vị", "🍳"], ["kem", "🍦"],
+  ["giặt|xả|rửa|lau|tẩy|xà bông|xà phòng", "🧼"], ["dầu gội|sữa tắm|kem đánh răng|bàn chải", "🧴"], ["giấy|khăn", "🧻"], ["tã|bỉm", "👶"]].flatMap(([t, h]) => t.split("|").map(x => [x, h])).sort((a, b) => b[0].length - a[0].length);
+const chuan = s => ` ${s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+export const hinh = (s, khong = "🛒") => { const x = chuan(s); return HINH.find(([t]) => x.includes(` ${t} `))?.[1] ?? khong; };
+const NAU = "🍅🥒🥕🍆🥬🥦🥔🌽🧅🌶️🍄🎃🥚🍗🥩🦐🦑🦀🐟";
+// khung: 0 sáng, 1 trưa, 2 chiều.
+const RU = {
+  nau: [["Nay nấu món gì chưa cả nhà? Sáng ghé lựa đồ tươi về nấu nha!", "Sáng nay đi chợ nhớ ghé cả nhà ơi, lựa sớm cho ngon nha!"], ["Chưa biết chiều nay nấu gì thì ngó qua đây nha cả nhà!", "Trưa rồi, tranh thủ tính món cho bữa chiều nha cả nhà!"], ["Chiều nay nấu gì chưa cả nhà? Ghé lấy ít đồ về nấu bữa cơm nha!", "Tan làm tiện đường ghé mua về nấu cơm nha cả nhà!"]],
+  chung: [["Chào buổi sáng cả nhà! Nay có món này đang giảm nè.", "Sáng nay ghé mua cho kịp nha cả nhà!"], ["Trưa rồi, ngó qua khuyến mãi này chút nha cả nhà!", "Nhà mình sắp hết chưa? Đang giảm đó cả nhà ơi!"], ["Chiều tan làm tiện đường ghé mua nha cả nhà!", "Chiều nay nhớ ghé nha cả nhà, đang giảm đó!"]] };
+export function tinKM(k, khung, ngay, dau = true, diaChi = "") {
   const stt = d => Math.floor(new Date(d + "T00:00:00Z") / 864e5), con = stt(k.den) - stt(ngay), n = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
-  const han = ngay < k.tu ? (k.tu === k.den ? `Chỉ trong ngày ${n(k.tu)}.` : `Áp dụng từ ${n(k.tu)} đến hết ${n(k.den)}.`) : con === 0 ? "Hôm nay là ngày cuối rồi nha!" : con === 1 ? "Còn hôm nay với ngày mai thôi nha." : `Khuyến mãi tới hết ngày ${n(k.den)} nha.`;
-  return [dau && chon(stt(ngay), MO[khung]), `🎉 ${k.ten}${k.noi_dung ? "\n" + k.noi_dung : ""}`, han].filter(Boolean).join("\n\n");
+  const han = ngay < k.tu ? (k.tu === k.den ? `Chỉ trong ngày ${n(k.tu)}` : `Từ ${n(k.tu)} tới hết ngày ${n(k.den)}`) : con === 0 ? "Hôm nay là ngày cuối rồi nha!" : con === 1 ? "Còn hôm nay với ngày mai thôi nha" : `Tới hết ngày ${n(k.den)}`;
+  const mon = (k.san_pham || "").split("\n").map(x => x.trim()).filter(Boolean), bieu = hinh(k.ten, mon.length ? hinh(mon[0]) : "🛒"), nau = [bieu, ...mon.map(m => hinh(m))].some(h => NAU.includes(h));
+  return [`${bieu} ${k.ten.toLocaleUpperCase("vi")}` + (dau ? "\n" + chon(stt(ngay), RU[nau ? "nau" : "chung"][khung]) : ""), mon.map(m => `${hinh(m)} ${m}`).join("\n"), k.noi_dung, [`⏰ ${han}`, diaChi && `📍 ${diaChi}`].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
 }

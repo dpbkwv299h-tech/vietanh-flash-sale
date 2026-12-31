@@ -131,3 +131,4 @@ CREATE TABLE IF NOT EXISTS khuyen_mai (
 CREATE TABLE IF NOT EXISTS km_khung (ngay DATE, gio SMALLINT, PRIMARY KEY(ngay, gio)); -- khung giờ đã xử lý
 ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS anh TEXT;        -- đường dẫn ảnh gửi kèm
 ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS het TIMESTAMPTZ; -- quá giờ này thì không gửi nữa
+ALTER TABLE khuyen_mai ADD COLUMN IF NOT EXISTS san_pham TEXT NOT NULL DEFAULT ''; -- mỗi dòng một món kèm giá
