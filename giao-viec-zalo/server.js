@@ -5,6 +5,7 @@ import * as V from "./viec.js";
 import { bot, ketNoi, nhanTin, guiTin, nhacHan, gomSot, thuTinSang } from "./bot.js";
 import * as K from "./kho-anh.js";
 import * as L from "./lap.js";
+import * as M from "./khuyen-mai.js";
 import { coBot } from "./zalo.js";
 import { boDau } from "./lenh.js";
 const { pool, tx, Loi } = V;
@@ -21,6 +22,12 @@ app.set("trust proxy", 1).disable("x-powered-by");
 app.use((_, res, next) => { res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Content-Security-Policy": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }); next(); });
 app.get("/health", async (_, res) => { await pool.query("SELECT 1"); res.json({ ok: true }); });
 app.use(express.static(new URL("./public", import.meta.url).pathname, { setHeaders: r => r.set("Cache-Control", "no-cache") }));
+
+// Ảnh khuyến mãi để công khai cho Zalo tải và khách xem.
+app.get("/km/:ma.jpg", async (req, res) => {
+  const a = await M.anhCongKhai(req.params.ma); if (!a) return res.sendStatus(404);
+  res.set({ "Content-Type": a.loai, "Cache-Control": "public, max-age=86400" }).send(a.anh);
+});
 
 app.post("/zalo/webhook", express.json({ limit: "200kb" }), async (req, res) => {
   if (!bangNhau(req.get("x-bot-api-secret-token") || "", webhookKey)) return res.sendStatus(403);
@@ -124,6 +131,15 @@ api.post("/lap", ql, json, lam((c, q) => L.them(c, q.toi, q.body ?? {})));
 api.patch("/lap/:id", ql, json, lam((c, q) => L.sua(c, q.params.id, q.body ?? {})));
 api.delete("/lap/:id", ql, lam((c, q) => L.xoa(c, q.params.id)));
 
+api.get("/km", ql, async (_req, res) => res.json(await M.danhSach(pool)));
+api.post("/km", ql, json, lam((c, q) => M.them(c, q.toi, q.body ?? {})));
+api.patch("/km/:id", ql, json, lam((c, q) => M.sua(c, q.params.id, q.body ?? {})));
+api.delete("/km/:id", ql, lam((c, q) => M.xoa(c, q.params.id)));
+api.post("/km/:id/anh", ql, express.raw({ type: "image/*", limit: V.ANH_TOI_DA }), lam((c, q) => M.datAnh(c, q.params.id, q.body)));
+api.delete("/km/:id/anh", ql, lam((c, q) => M.boAnh(c, q.params.id)));
+api.post("/km/:id/thu", ql, lam((c, q) => M.gui(c, q.toi, q.params.id, false)));
+api.post("/km/:id/gui", ql, lam((c, q) => M.gui(c, q.toi, q.params.id, true)));
+
 api.post("/nguoi", ql, json, lam(async (c, q) => {
   await c.query("LOCK TABLE nguoi IN SHARE ROW EXCLUSIVE MODE");
   return (await c.query("INSERT INTO nguoi(ten,vai) VALUES($1,$2) RETURNING id", [await tenNguoi(c, q.body?.ten), q.body?.vai === "quan_ly" ? "quan_ly" : "nhan_vien"])).rows[0];
@@ -171,6 +187,7 @@ app.use((e, _req, res, _next) => {
 await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); await c.query(fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8")); });
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
+nen(async () => { if (await M.guiKhung()) await guiTin(); }, 20000); nen(() => M.donKM(), 36e5);
 nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (await L.giaoLap()) await guiTin(); }, 20000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
 const donAnh = () => K.vanConThieu().then(K.xoaCu); donAnh().catch(e => console.error("Dọn ảnh:", e.message)); nen(donAnh, 6e5);
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);

@@ -176,6 +176,15 @@ export async function nhanTin(body) {
   }
 }
 
+// Có ảnh thì gửi ảnh kèm chữ. Zalo không nhận ảnh thì gửi chữ kèm đường dẫn xem ảnh.
+async function guiMot(t) {
+  if (t.anh && V.appUrl()) {
+    try { return await goi("sendPhoto", { chat_id: t.chat, photo: V.appUrl() + t.anh, caption: t.noi_dung }); }
+    catch (e) { if (e.thuLai && t.lan < 3) throw e; console.error("Gửi ảnh khuyến mãi:", e.message); }
+    return goi("sendMessage", { chat_id: t.chat, text: `${t.noi_dung}\n\nXem ảnh: ${V.appUrl()}${t.anh}` });
+  }
+  return goi("sendMessage", { chat_id: t.chat, text: t.noi_dung });
+}
 let dangGui = false;
 export async function guiTin() {
   if (dangGui || !coBot()) return;
@@ -185,8 +194,8 @@ export async function guiTin() {
       const t = (await pool.query(`UPDATE tin_di SET lan=lan+1, gui_sau=now()+interval '1 minute' WHERE id=(
         SELECT id FROM tin_di WHERE NOT xong AND gui_sau<=now() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`)).rows[0];
       if (!t) return;
-      if (Date.now() - t.luc > 12 * 36e5) { await pool.query("UPDATE tin_di SET xong=TRUE, loi=COALESCE(loi,'Quá 12 giờ') WHERE id=$1", [t.id]); continue; }
-      try { await goi("sendMessage", { chat_id: t.chat, text: t.noi_dung }); await pool.query("UPDATE tin_di SET xong=TRUE, loi=NULL WHERE id=$1", [t.id]); }
+      if (Date.now() - t.luc > 12 * 36e5 || (t.het && Date.now() > t.het)) { await pool.query("UPDATE tin_di SET xong=TRUE, loi=COALESCE(loi,'Quá giờ gửi') WHERE id=$1", [t.id]); continue; }
+      try { await guiMot(t); await pool.query("UPDATE tin_di SET xong=TRUE, loi=NULL WHERE id=$1", [t.id]); }
       catch (e) {
         const thoi = !e.thuLai || t.lan >= 4;
         await tx(async c => {

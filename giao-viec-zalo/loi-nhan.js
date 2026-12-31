@@ -69,3 +69,10 @@ export function mauSang(ai, nay = new Date()) {
   return "Giờ bạn không vướng việc gì nên 8 giờ sáng mình sẽ không nhắn. Lúc có việc thì tin sẽ như ví dụ này (việc trong đây không có thật):\n\n"
     + buoiSang(ai, [v(1, "Gửi báo giá", ai.id, ai.ten, h(17 - 48)), v(2, "Đổi bảng giá", ai.id, ai.ten, h(9)), v(3, "Kiểm kê hàng khô", ai.id, ai.ten, h(17 + 24)), v(4, "Vệ sinh tủ mát", -1, "Hoa", h(17), 2), v(5, "Dọn kho", -2, "Minh", h(17 - 24))], sang);
 }
+// Tin khuyến mãi cho khách. khung: 0 sáng, 1 trưa, 2 chiều.
+const MO = [["Chào buổi sáng cả nhà! Hôm nay có khuyến mãi này nha:", "Sáng nay ghé nhà mình có cái này hời nè cả nhà:"], ["Trưa rồi cả nhà ơi, xem thử khuyến mãi này nha:", "Tranh thủ giờ trưa ngó qua khuyến mãi này nha cả nhà:"], ["Chiều nay đi chợ nhớ ghé nha cả nhà:", "Cả nhà ơi, chiều về tiện đường ghé mua cái này nha:"]];
+export function tinKM(k, khung, ngay, dau = true) {
+  const stt = d => Math.floor(new Date(d + "T00:00:00Z") / 864e5), con = stt(k.den) - stt(ngay), n = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
+  const han = ngay < k.tu ? (k.tu === k.den ? `Chỉ trong ngày ${n(k.tu)}.` : `Áp dụng từ ${n(k.tu)} đến hết ${n(k.den)}.`) : con === 0 ? "Hôm nay là ngày cuối rồi nha!" : con === 1 ? "Còn hôm nay với ngày mai thôi nha." : `Khuyến mãi tới hết ngày ${n(k.den)} nha.`;
+  return [dau && chon(stt(ngay), MO[khung]), `🎉 ${k.ten}${k.noi_dung ? "\n" + k.noi_dung : ""}`, han].filter(Boolean).join("\n\n");
+}

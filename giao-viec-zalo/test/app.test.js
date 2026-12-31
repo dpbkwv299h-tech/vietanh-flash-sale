@@ -46,6 +46,13 @@ test("tin buổi sáng", async () => {
   assert.match(N.buoiSangNhom([ds[1]], nay), /#2 Đổi bảng giá, Hoa, trước 9h sáng nay/);
 });
 
+test("chia khuyến mãi", async () => {
+  const { chia } = await import("../khuyen-mai.js"), { tinKM } = await import("../loi-nhan.js"), d = "2027-01-02", c = n => chia(Array.from({ length: n }, (_, i) => i), d);
+  assert.deepEqual(c(0), [[], [], []]); assert.deepEqual(c(1), [[0], [0], [0]]); assert.deepEqual(c(2).map(x => x.length), [1, 1, 1]); assert.equal(new Set(c(2).flat()).size, 2);
+  assert.equal(new Set(c(3).flat()).size, 3); assert.deepEqual(c(4).map(x => x.length), [2, 1, 1]); assert.equal(new Set(c(4).flat()).size, 4);
+  const k = { ten: "Rau giảm 20%", noi_dung: "Mua 2 tặng 1", tu: "2027-01-01", den: "2027-01-05" }; assert.match(tinKM(k, 0, d), /Rau giảm 20%\nMua 2 tặng 1\n\nKhuyến mãi tới hết ngày 5\/1/); assert.match(tinKM(k, 2, "2027-01-05"), /ngày cuối/); assert.match(tinKM(k, 1, "2027-01-04"), /ngày mai thôi/);
+});
+
 test("lịch lặp lại", async () => {
   const { dungNgay, lanToi } = await import("../lap.js"), T = s => new Date(s + "+07:00");
   assert.ok(dungNgay({ thu: [7] }, "2027-01-03")); assert.ok(!dungNgay({ thu: [1] }, "2027-01-03"));
@@ -73,13 +80,14 @@ test("dấu vân ảnh", async () => {
 test("toàn bộ luồng", async t => {
   const V = await import("../viec.js");
   await V.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
-  const tin = []; let hongNhom = false, wh, lanAnh = 0;
+  const tin = []; let hongNhom = false, hongAnh = false, wh, lanAnh = 0;
   const zalo = http.createServer((q, s) => {
     if (q.url === "/anh.jpg") { if (!lanAnh++) { s.statusCode = 404; return s.end(); } return s.end(JPG); } // lần đầu chưa sẵn sàng
     let b = ""; q.on("data", c => b += c).on("end", () => {
       const j = JSON.parse(b || "{}"), k = q.url.split("/").pop(); let r = { ok: true, result: {} };
       if (k === "getMe") r.result = { id: "b", display_name: "Bot Giao Việc", can_join_groups: true };
       if (k === "setWebhook") wh = j;
+      if (k === "sendPhoto") { if (hongAnh) r = { ok: false, error_code: 400, description: "no photo" }; else tin.push({ ...j, text: j.caption }); }
       if (k === "sendMessage") { if (hongNhom && j.chat_id === "G") r = { ok: false, error_code: 403, description: "no" }; else tin.push(j); }
       s.end(JSON.stringify(r));
     });
@@ -252,7 +260,7 @@ test("toàn bộ luồng", async t => {
     const m = (await import("../loi-nhan.js")).mauSang({ id: 1, ten: "Lan", vai: "quan_ly" }); assert.match(m, /không có thật/); for (const k of ["Đang trễ", "Hôm nay", "Sắp tới", "Chờ bạn duyệt", "nhóm đang trễ"]) assert.ok(m.includes(k), k);
   });
   await t.test("nhóm khách hàng tách khỏi nhóm việc", async () => {
-    const K = async (tu, text, them) => { const n = tin.length; await gui(tu, "KH", text, { chat: { id: "KH", chat_type: "GROUP" }, ...them }); await gui(tu === "la" ? "zH" : tu, "zH2", "việc của tôi"); await cho(() => tin.slice(n).find(m => m.chat_id === "zH2")); return tin.slice(n).filter(m => m.chat_id === "KH").map(m => m.text); };
+    const K = async (tu, text, them) => { const n = tin.length, r = tu === "la" ? "zH" : tu; await gui(tu, "KH", text, { chat: { id: "KH", chat_type: "GROUP" }, ...them }); await gui(r, r, "việc của tôi"); await cho(() => tin.slice(n).find(m => m.chat_id === r && /hết việc|còn \d+ việc/.test(m.text))); return tin.slice(n).filter(m => m.chat_id === "KH").map(m => m.text); };
     const cu = (await V.pool.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom'")).rows[0].gia_tri;
     assert.deepEqual(await K("la", "@Bot Giao Việc xin chào"), []);
     assert.match((await K("zL", "@Bot Giao Việc dùng nhóm này"))[0], /đang là nhóm khác/); assert.equal((await V.pool.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom'")).rows[0].gia_tri, cu, "không lộ việc sang nhóm mới");
@@ -260,6 +268,22 @@ test("toàn bộ luồng", async t => {
     assert.match((await K("zL", "@Bot Giao Việc dùng nhóm này gửi khuyến mãi"))[0], /gửi khuyến mãi vào nhóm này/);
     for (const [a, b] of [["zL", "việc của tôi"], ["zH", "việc của tôi"], ["zL", "tin sáng"], ["la", "giá bao nhiêu"], ["zL", "dùng nhóm này"]]) assert.deepEqual(await K(a, "@Bot Giao Việc " + b), [], b);
     assert.match((await K("zL", "@Bot Giao Việc ngừng gửi khuyến mãi"))[0], /ngừng gửi/);
+  });
+  await t.test("khuyến mãi vào nhóm khách", async () => {
+    const M = await import("../khuyen-mai.js"), B = await import("../bot.js"), m = { ten: "Rau giảm 20%", noi_dung: "Áp dụng tại quầy", tu: "2026-01-01", den: "2099-01-05" }, T = s => new Date(s + "+07:00");
+    assert.equal((await goi(hoa.ck, "GET", "/km")).s, 403); assert.equal((await goi(hoa.ck, "POST", "/km", m)).s, 403);
+    for (const x of [{ ten: "" }, { tu: "2026-02-31" }, { den: "2025-01-01" }, { tu: "2020-01-01", den: "2020-01-02" }]) assert.equal((await goi(ql, "POST", "/km", { ...m, ...x })).s, 400);
+    const a = (await goi(ql, "POST", "/km", m)).j.id; assert.equal((await goi(ql, "POST", `/km/${a}/gui`)).s, 409, "chưa chọn nhóm");
+    assert.equal((await goi(ql, "POST", `/km/${a}/anh`, Buffer.from("x"), "image/jpeg")).s, 400); assert.equal((await goi(ql, "POST", `/km/${a}/anh`, JPG, "image/jpeg")).s, 200);
+    const k = (await goi(ql, "GET", "/km")).j; assert.equal(k.nhom, false); assert.equal(k.lich.length, 3); const anh = await fetch(`${goc}/km/${k.ds[0].ma_anh}.jpg`); assert.equal(anh.status, 200); assert.equal((await anh.arrayBuffer()).byteLength, JPG.length); assert.equal((await fetch(goc + "/km/khong-co.jpg")).status, 404);
+    let n = tin.length; assert.equal((await goi(ql, "POST", `/km/${a}/thu`)).s, 200); let x = await nhan(/Rau giảm 20%/, n); assert.equal(x.chat_id, "zL"); assert.equal(x.photo, `${goc}/km/${k.ds[0].ma_anh}.jpg`);
+    hongAnh = true; n = tin.length; await goi(ql, "POST", `/km/${a}/thu`); x = await nhan(/Rau giảm 20%/, n); assert.match(x.text, /Xem ảnh: http/); assert.equal(x.photo, undefined); hongAnh = false;
+    await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); const dem = async () => +(await V.pool.query("SELECT count(*) FROM tin_di WHERE chat='KH' AND noi_dung LIKE '%Rau giảm%'")).rows[0].count;
+    assert.equal(await M.guiKhung(T("2027-05-01T07:59")), 0); assert.deepEqual((await Promise.all([M.guiKhung(T("2027-05-01T08:00")), M.guiKhung(T("2027-05-01T08:00"))])).sort(), [0, 1]); assert.equal(await M.guiKhung(T("2027-05-01T08:20")), 0);
+    assert.equal(await M.guiKhung(T("2027-05-01T12:50")), 0, "trễ quá thì bỏ"); assert.equal(await M.guiKhung(T("2027-05-01T16:10")), 1); assert.equal(await dem(), 2);
+    await goi(ql, "PATCH", "/km/" + a, { bat: false }); assert.equal(await M.guiKhung(T("2027-05-02T08:00")), 0); await goi(ql, "PATCH", "/km/" + a, { bat: true }); assert.equal(await M.guiKhung(T("2027-05-02T08:01")), 0, "bật lại giữa khung thì đợi khung sau"); assert.equal(await M.guiKhung(T("2100-01-01T08:00")), 0, "hết hạn");
+    assert.equal((await goi(ql, "PATCH", "/km/" + a, { ten: "Tên mới" })).s, 200); assert.equal((await goi(ql, "DELETE", "/km/" + a)).s, 200); assert.equal((await fetch(`${goc}/km/${k.ds[0].ma_anh}.jpg`)).status, 404);
+    await V.pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'");
   });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);

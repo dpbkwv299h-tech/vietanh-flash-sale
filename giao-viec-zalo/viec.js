@@ -86,7 +86,7 @@ export async function danhDau(c, toi, id, k, d) {
   await ghi(c, id, toi, `${d ? "Xong" : "Bỏ đánh dấu"} bước: ${v.buoc[k].n}`);
   return {};
 }
-const loaiAnh = b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "image/jpeg"
+export const loaiAnh = b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "image/jpeg"
   : b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? "image/png"
   : b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "image/webp" : null;
 export const ANH_MOI_LAN = 30;

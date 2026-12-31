@@ -41,7 +41,7 @@ function ve() {
   document.body.classList.remove("cho");
   const giu = document.activeElement?.closest?.("#cols [data-id]")?.dataset.id;
   $("toi").innerHTML = `${av(D.toi.id, "to")}<span>${esc(D.toi.ten)}<small>${QL() ? "Quản lý" : "Nhân viên"}</small></span>`;
-  $("nav").hidden = false; $("vao").hidden = true; $("add").hidden = !QL(); $("nha").hidden = $("mlap").hidden = !QL(); $("nav").classList.toggle("bon", QL());
+  $("nav").hidden = false; $("vao").hidden = true; $("add").hidden = !QL(); $("nkm").hidden = $("nha").hidden = $("mlap").hidden = !QL(); $("nav").classList.toggle("bon", QL());
   const n = x => D.viec.filter(x).length, can = QL() ? n(t => tre(t) || t.trang_thai === 2) : n(t => t.nguoi_id === D.toi.id && t.trang_thai < 2);
   $("sv").textContent = can || ""; $("sv").title = QL() ? "Việc trễ hạn hoặc chờ duyệt" : "Việc của bạn chưa xong";
   $("tom").textContent = `${n(t => t.trang_thai < 2)} việc đang mở, ${n(t => t.trang_thai === 2)} chờ duyệt`;
@@ -73,7 +73,7 @@ function veTheoDoi(n) {
 }
 function hien() {
   for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-current", b.dataset.v === (view === "lap-lai" ? "bang-viec" : view) ? "page" : "false");
-  $("board").hidden = view !== "bang-viec"; $("track").hidden = view !== "theo-doi"; $("gal").hidden = view !== "hinh-anh"; $("lap").hidden = view !== "lap-lai"; $("conn").hidden = view !== "ket-noi";
+  $("board").hidden = view !== "bang-viec"; $("track").hidden = view !== "theo-doi"; $("gal").hidden = view !== "hinh-anh"; $("lap").hidden = view !== "lap-lai"; $("km").hidden = view !== "khuyen-mai"; $("conn").hidden = view !== "ket-noi";
 }
 
 async function veKetNoi() {
@@ -117,15 +117,15 @@ function formViec(t) {
   hopThoai(`<form id="fv"><h2 id="dh">${t ? "Sửa việc #" + t.id : "Giao việc mới"}</h2><label for="ft">Việc cần làm</label><input id="ft" required maxlength="200" value="${esc(t?.ten)}"><div class="two"><div><label for="fw">Người làm</label><select id="fw">${ds.map(n => `<option value="${n.id}" ${n.id === (t?.nguoi_id ?? ds.find(n => n.vai !== "quan_ly")?.id) ? "selected" : ""}>${esc(n.ten)}</option>`).join("")}</select></div><div><label for="fd">Hạn hoàn thành</label><input id="fd" type="datetime-local" required value="${t ? oGio(t.han) : mai}"></div></div>${t ? "" : '<label for="fc">Các bước, mỗi dòng một bước (không bắt buộc)</label><textarea id="fc"></textarea>'}<div class="acts"><button class="main">${t ? "Lưu" : "Giao việc"}</button>${t ? "" : `<button type="button" id="salap">${ico("lap")}Đặt lặp lại</button>`}<button type="button" data-a="dong">Đóng</button></div></form>`);
 }
 // Thu nhỏ ảnh còn cạnh dài 1280 điểm để gửi nhanh và đỡ tốn chỗ.
-async function thuNho(f) {
+async function thuNho(f, toiDa = 1280, net = .8) {
   const u = URL.createObjectURL(f);
   try {
     const i = new Image(); i.src = u;
     try { await i.decode(); } catch { throw new Error("Không đọc được ảnh này, chọn ảnh khác."); }
-    const k = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+    const k = Math.min(1, toiDa / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
     c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
-    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("Không đọc được ảnh này.")), "image/jpeg", .8));
+    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("Không đọc được ảnh này.")), "image/jpeg", net));
   } finally { URL.revokeObjectURL(u); }
 }
 
@@ -135,6 +135,13 @@ document.addEventListener("click", e => {
   if (s.nhanh !== undefined) { nhanh = s.nhanh; cot = null; ve(); $("nhanh").querySelector(`[data-nhanh="${nhanh}"]`).focus(); return; }
   if (s.kieu) { kieu = s.kieu; nhoGi("kieu", kieu); return ve(); }
   if (s.cot) { cot = +s.cot; ve(); $("tabcot").children[cot].focus(); return; }
+  if (b.id === "tkm") { formKM(); $("kt").focus(); return; }
+  if (s.skm) return formKM(KM.ds.find(k => k.id == s.skm));
+  if (s.tkm) return thu(async () => { await goi("POST", `/km/${s.tkm}/thu`); noi("Đã gửi riêng cho bạn, mở Zalo xem nha"); }, b);
+  if (s.gkm) { if (!s.ok) { s.ok = 1; b.textContent = "Bấm lần nữa để gửi cho khách"; return; } return thu(async () => { await goi("POST", `/km/${s.gkm}/gui`); delete s.ok; b.textContent = "Gửi nhóm ngay"; noi("Đang gửi vào nhóm khách"); }, b); }
+  if (s.bkm) return thu(async () => { const k = KM.ds.find(k => k.id == s.bkm); await goi("PATCH", "/km/" + k.id, { bat: !k.bat }); await napKM(); noi(k.bat ? "Đã tạm dừng" : "Đã bật lại"); }, b);
+  if (s.xkm) { if (!s.ok) { s.ok = 1; b.textContent = "Bấm lần nữa để xóa"; return; } return thu(async () => { await goi("DELETE", "/km/" + s.xkm); $("dlg").close(); await napKM(); noi("Đã xóa khuyến mãi"); }, b); }
+  if (b.id === "kboa") { $("kxem").hidden = true; $("kf").value = ""; boAnhKM = true; return; }
   if (b.id === "tlap") { formLap(); $("lt").focus(); return; }
   if (b.id === "salap") return formLap({ ten: $("ft").value, nguoi_id: +$("fw").value, buoc: dong($("fc").value) });
   if (s.mau) { formLap(MAULAP[s.mau]); return; }
@@ -171,6 +178,15 @@ document.addEventListener("submit", e => {
   e.preventDefault(); const f = e.target, nut = f.querySelector("button.main"), han = () => $("fd").value + ":00+07:00";
   thu(async () => {
     if (f.id === "fv") { const b = { ten: $("ft").value, nguoi_id: +$("fw").value, han: han() }; if (dangMo) { if ($("fd").value === oGio(viec(dangMo).han)) b.han = viec(dangMo).han; await goi("PATCH", "/viec/" + dangMo, b); } else await goi("POST", "/viec", { ...b, buoc: $("fc").value.split("\n").map(x => x.trim()).filter(Boolean) }); $("dlg").close(); await nap(); noi(dangMo ? "Đã lưu" : "Đã giao việc"); }
+    else if (f.id === "fk") {
+      const id0 = f.dataset.l, tep = $("kf").files[0], anh = tep && await thuNho(tep, 2000, .86), d = { ten: $("kt").value, noi_dung: $("kd").value, tu: $("ktu").value, den: $("kden").value };
+      // Có ảnh mới thì tắt trong lúc tải lên, để bot không gửi bản thiếu ảnh.
+      const cu = id0 ? KM.ds.find(k => k.id == id0).bat : true, id = id0 || (await goi("POST", "/km", { ...d, bat: !anh })).id; f.dataset.l = id;
+      if (!KM.ds.some(k => k.id == id)) KM.ds.push({ ...d, id, bat: true });
+      if (id0) await goi("PATCH", "/km/" + id, { ...d, ...(anh ? { bat: false } : {}) });
+      if (anh) { try { await goi("POST", `/km/${id}/anh`, anh); } finally { await goi("PATCH", "/km/" + id, { bat: cu }); } } else if (boAnhKM) await goi("DELETE", `/km/${id}/anh`);
+      $("dlg").close(); await napKM(); noi("Đã lưu khuyến mãi");
+    }
     else if (f.id === "fl") {
       const th = $("lk").value === "thang", id = f.dataset.l;
       await goi(id ? "PATCH" : "POST", id ? "/lap/" + id : "/lap", { ten: $("lt").value, nguoi_id: +$("lw").value, thu: th ? [] : [...document.querySelectorAll("[data-t]:checked")].map(x => +x.dataset.t), ngay_thang: th ? +$("ln").value : null, gio_giao: $("lg").value, gio_han: $("lh").value, han_sau: +$("ls").value, buoc: dong($("lb").value) });
@@ -194,6 +210,26 @@ document.addEventListener("change", e => {
   });
 });
 $("dlg").addEventListener("close", () => { dangMo = null; ++moSo; if (/^#viec-/.test(location.hash)) history.replaceState(null, "", "#" + view); });
+// Khuyến mãi cho nhóm khách (chỉ quản lý)
+let KM = { ds: [] }, boAnhKM = false; const ngN = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
+async function napKM() {
+  KM = await goi("GET", "/km"); const nay = ngayVN(Date.now());
+  const tt = k => k.het ? "Đã hết hạn" : !k.bat ? "Đang tạm dừng" : k.tu > nay ? "Chưa bắt đầu" : "Đang gửi";
+  $("kmb").innerHTML = (KM.nhom ? "" : `<div class="canh">${ico("canh")}<div><b>Chưa chọn nhóm khách</b><p>Mời bot vào nhóm khách, rồi bạn nhắn trong nhóm đó: @Tên bot dùng nhóm này gửi khuyến mãi</p></div></div>`)
+    + `<div class="the"><h2>${KM.hom_nay ? "Lịch gửi hôm nay" : "Lịch gửi ngày mai"}</h2><div class="khung">${KM.lich.map(l => `<div class="${l.qua ? "qua" : ""}"><b>${l.gio} giờ</b><span>${l.ten.map(esc).join("<br>") || "Không có"}</span></div>`).join("")}</div></div>`
+    + (KM.ds.map(k => `<article class="the kmi ${k.het || !k.bat ? "tat" : ""}">${k.ma_anh ? `<a href="/km/${k.ma_anh}.jpg" target="_blank" rel="noopener"><img src="/km/${k.ma_anh}.jpg" alt="Ảnh ${esc(k.ten)}" loading="lazy"></a>` : ""}<div><h3>${esc(k.ten)}</h3><p class="mut">${ngN(k.tu)} đến ${ngN(k.den)}. ${tt(k)}</p>${k.noi_dung ? `<p class="nd">${esc(k.noi_dung)}</p>` : ""}<div class="acts"><button data-tkm="${k.id}">Gửi thử cho tôi</button>${k.het || !KM.nhom ? "" : `<button data-gkm="${k.id}">Gửi nhóm ngay</button>`}${k.het ? "" : `<button data-bkm="${k.id}">${k.bat ? "Tạm dừng" : "Bật lại"}</button>`}<button data-skm="${k.id}">Sửa</button></div></div></article>`).join("") || '<p class="trong">Chưa có khuyến mãi nào. Bấm Thêm để nhập chương trình đầu tiên.</p>');
+}
+function formKM(k = {}) {
+  dangMo = null; boAnhKM = false; const nay = ngayVN(Date.now());
+  hopThoai(`<form id="fk" ${k.id ? `data-l="${k.id}"` : ""}><h2 id="dh">${k.id ? "Sửa khuyến mãi" : "Thêm khuyến mãi"}</h2><label for="kt">Tên khuyến mãi</label><input id="kt" required maxlength="120" placeholder="Ví dụ: Rau củ giảm 20%" value="${esc(k.ten)}">
+  <label for="kd">Nội dung cho khách đọc (không bắt buộc)</label><textarea id="kd" maxlength="1200" rows="5">${esc(k.noi_dung)}</textarea>
+  <div class="two"><div><label for="ktu">Bắt đầu</label><input type="date" id="ktu" required value="${k.tu ?? nay}"></div><div><label for="kden">Kết thúc</label><input type="date" id="kden" required value="${k.den ?? ngayVN(Date.now() + 6 * 864e5)}"></div></div>
+  <label class="them"><input type="file" id="kf" accept="image/*">${ico("anh")}<span>${k.ma_anh ? "Đổi ảnh poster" : "Chọn ảnh poster (không bắt buộc)"}</span></label>
+  <div id="kxem" ${k.ma_anh ? "" : "hidden"}><img class="anhlon" alt="Ảnh poster" ${k.ma_anh ? `src="/km/${k.ma_anh}.jpg"` : ""}><button type="button" id="kboa" style="margin-top:8px">Bỏ ảnh</button></div>
+  <div class="acts"><button class="main">Lưu</button><button type="button" data-a="dong">Đóng</button>${k.id ? `<button type="button" class="nguy" data-xkm="${k.id}">Xóa</button>` : ""}</div></form>`);
+}
+document.addEventListener("change", e => { if (e.target.id === "kf" && e.target.files[0]) { $("kxem").hidden = false; $("kxem").firstElementChild.src = URL.createObjectURL(e.target.files[0]); boAnhKM = false; } });
+
 // Việc lặp lại (chỉ quản lý)
 let dsLap = []; const dong = s => s.split("\n").map(x => x.trim()).filter(Boolean);
 const MAULAP = [{ ten: "Kiểm tra hạn dùng hàng mát", thu: [1, 2, 3, 4, 5, 6, 7], gio_giao: "07:00", gio_han: "10:00" }, { ten: "Vệ sinh tủ mát", thu: [2, 5], gio_giao: "07:00", gio_han: "17:00" }, { ten: "Kiểm kê hàng khô", ngay_thang: 25, gio_giao: "07:00", gio_han: "17:00", han_sau: 1 }];
@@ -312,13 +348,13 @@ $("q").addEventListener("input", ve); $("fil").addEventListener("change", () => 
 
 function tuyen() {
   if (!D) return; const h = location.hash.slice(1), m = h.match(/^viec-(\d+)$/);
-  view = ["theo-doi", "ket-noi"].includes(h) || (["hinh-anh", "lap-lai"].includes(h) && QL()) ? h : "bang-viec"; hien();
-  if (view === "hinh-anh") thu(moKho); if (view === "lap-lai") thu(napLap);
+  view = ["theo-doi", "ket-noi"].includes(h) || (["hinh-anh", "lap-lai", "khuyen-mai"].includes(h) && QL()) ? h : "bang-viec"; hien();
+  if (view === "hinh-anh") thu(moKho); if (view === "lap-lai") thu(napLap); if (view === "khuyen-mai") thu(napKM);
   if (view === "ket-noi") thu(veKetNoi); if (m) thu(() => chiTiet(+m[1]));
 }
 addEventListener("hashchange", () => /^#vao-/.test(location.hash) ? khoiDong() : tuyen());
 async function manVao(loi = "") {
-  for (const i of ["board", "lap", "gal", "track", "conn", "nav"]) $(i).hidden = true; $("toi").textContent = ""; document.body.classList.add("cho"); cuNhat = "";
+  for (const i of ["board", "km", "lap", "gal", "track", "conn", "nav"]) $(i).hidden = true; $("toi").textContent = ""; document.body.classList.add("cho"); cuNhat = "";
   const { moi } = await goi("GET", "/bat-dau").catch(() => ({}));
   $("vao").hidden = false;
   $("vao").innerHTML = `${loi ? `<p class="loi">${esc(loi)}</p>` : ""}<h2>${moi ? "Thiết lập lần đầu" : "Đăng nhập"}</h2>${moi ? "" : "<p>Nhân viên mở liên kết riêng do quản lý gửi. Quản lý nhập mã thiết lập.</p>"}<form id="bd">${moi ? '<label for="bt">Tên quản lý</label><input id="bt" required maxlength="40" autocomplete="name">' : ""}<label for="bm">Mã thiết lập</label><input id="bm" type="password" required autocomplete="current-password"><button class="main">${moi ? "Bắt đầu" : "Vào app"}</button></form>`;

@@ -113,3 +113,21 @@ CREATE OR REPLACE VIEW anh_nghi AS
     CASE WHEN a.chup_luc<v.tao_luc-interval '1 hour' THEN a.chup_luc END AS chup_luc
   FROM anh a JOIN viec v ON v.id=a.viec_id LEFT JOIN anh g ON g.id=a.giong LEFT JOIN viec gv ON gv.id=g.viec_id LEFT JOIN nguoi gn ON gn.id=g.nguoi_id
   WHERE g.id IS NOT NULL OR a.chup_luc<v.tao_luc-interval '1 hour';
+-- Khuyến mãi gửi vào nhóm khách
+CREATE TABLE IF NOT EXISTS khuyen_mai (
+  id SERIAL PRIMARY KEY,
+  ten TEXT NOT NULL,
+  noi_dung TEXT NOT NULL DEFAULT '',
+  tu DATE NOT NULL,
+  den DATE NOT NULL,
+  anh BYTEA,
+  loai TEXT,
+  ma_anh TEXT UNIQUE, -- mã trong đường dẫn ảnh công khai, đổi mỗi lần thay ảnh
+  bat BOOLEAN NOT NULL DEFAULT TRUE,
+  xoa BOOLEAN NOT NULL DEFAULT FALSE,
+  tao_boi INTEGER REFERENCES nguoi(id),
+  tao_luc TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS km_khung (ngay DATE, gio SMALLINT, PRIMARY KEY(ngay, gio)); -- khung giờ đã xử lý
+ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS anh TEXT;        -- đường dẫn ảnh gửi kèm
+ALTER TABLE tin_di ADD COLUMN IF NOT EXISTS het TIMESTAMPTZ; -- quá giờ này thì không gửi nữa
