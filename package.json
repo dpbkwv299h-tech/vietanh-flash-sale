@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "migrate": "node migrations/migrate.js",
-    "seed": "node migrations/seed.js"
+    "seed": "node migrations/seed.js",
+    "test": "node --test zalo-bot.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

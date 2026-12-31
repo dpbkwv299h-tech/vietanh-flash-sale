@@ -37,9 +37,47 @@
 
       <h2>Đơn hàng</h2>
       <div id="orders"></div>
+
+      <h2>🤖 Bot Zalo gửi khuyến mãi</h2>
+      <p id="zStatus" class="notice">Đang tải…</p>
+      <button type="button" id="zConnect">Kết nối bot</button>
+
+      <h3>Nhóm nhận tin</h3>
+      <div id="zGroups"></div>
+
+      <h3 id="zFormTitle">Soạn bài khuyến mãi</h3>
+      <form id="zForm" class="adminform">
+        <label>Tên bài <input name="title" placeholder="Khuyến mãi cuối tuần" required></label>
+        <label>Nội dung
+          <textarea name="content" rows="8" placeholder="Dán nội dung khuyến mãi vào đây" required></textarea>
+        </label>
+        <small>Gõ {ctkm} ở chỗ muốn tự điền danh sách sản phẩm Flash Sale đang chạy.</small>
+        <label>Ảnh <input name="image" type="file" accept="image/*"></label>
+        <img id="zPreview" class="zpreview hidden" alt="Ảnh sẽ gửi">
+        <label id="zRemoveRow" class="hidden check"><input name="removeImage" type="checkbox"> Bỏ ảnh hiện tại</label>
+        <label>Cách gửi
+          <select name="layout">
+            <option value="text_first">Nội dung trước, ảnh bên dưới (2 tin)</option>
+            <option value="caption">Ảnh kèm chú thích (1 tin)</option>
+          </select>
+        </label>
+        <label>Từ ngày <input name="startDate" type="date" required></label>
+        <label>Đến ngày <input name="endDate" type="date" required></label>
+        <label>Giờ gửi mỗi ngày, cách nhau bằng dấu phẩy <input name="times" placeholder="07:00, 16:30"></label>
+        <label class="check"><input name="active" type="checkbox" checked> Tự động gửi theo lịch</label>
+        <button>LƯU BÀI</button>
+        <button type="button" id="zCancel" class="hidden">Hủy sửa</button>
+      </form>
+
+      <h3>Bài đã soạn</h3>
+      <div id="zPosts"></div>
+
+      <h3>Nhật ký gửi</h3>
+      <div id="zSends"></div>
     </div>
   </main>
 
   <script src="/admin.js"></script>
+  <script src="/zalo.js"></script>
 </body>
 </html>

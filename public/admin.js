@@ -313,6 +313,8 @@ async function load() {
       `;
     }
   }
+
+  await window.loadZalo?.();
 }
 
 /* =========================

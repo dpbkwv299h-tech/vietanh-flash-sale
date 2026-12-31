@@ -150,3 +150,33 @@ button {
   margin-top: 12px;
   font-weight: 800;
 }
+
+.adminform textarea,
+.adminform select,
+.row input:not([type="checkbox"]) {
+  padding: 13px;
+  border: 1px solid #ccd8cf;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.adminform label:not(.check) {
+  display: grid;
+  gap: 5px;
+}
+
+.adminform > * {
+  min-width: 0;
+}
+
+.zpreview {
+  max-width: 260px;
+  width: 100%;
+  border-radius: 10px;
+}
+
+.hidden.check,
+.adminform .hidden {
+  display: none;
+}

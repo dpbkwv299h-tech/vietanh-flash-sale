@@ -5,18 +5,23 @@ import crypto from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 import pg from "pg";
+import { createZaloBot } from "./zalo-bot.js";
 
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(cors());
-app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : false
 });
+
+// Đặt trước express.json() vì bài khuyến mãi kèm ảnh vượt giới hạn 100kb mặc định
+const zaloBot = createZaloBot(pool, admin);
+app.use(zaloBot.router);
+app.use(express.json());
 
 const TZ = "Asia/Ho_Chi_Minh";
 
@@ -132,3 +137,4 @@ app.delete("/api/products/:id",admin,async(req,res)=>{
 app.use((req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
 const port=process.env.PORT||3000;
 app.listen(port,()=>console.log(`Flash Sale running :${port} | ${TZ} | ${vnTime()}`));
+zaloBot.start();

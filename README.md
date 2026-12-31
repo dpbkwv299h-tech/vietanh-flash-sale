@@ -32,3 +32,19 @@ Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư m
 | MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |
 
 Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm dễ mất, ít mất và tỷ lệ hỗ trợ đọc từ file `CHINH_SACH_MMKK_FMCG.json` trong thư mục nguồn (không đưa lên GitHub). Số liệu không đưa lên GitHub.
+
+
+## Bot Zalo gửi khuyến mãi vào nhóm
+
+Bot chạy chung với server, quản lý ở cuối trang `/admin.html`: soạn nội dung, tải ảnh, đặt ngày và giờ gửi, gửi ngay, xem nhật ký.
+
+1. Tạo bot tại https://bot.zaloplatforms.com và lấy token.
+2. Trên Railway, thêm biến `ZALO_BOT_TOKEN` rồi deploy lại. Không ghi token vào mã nguồn.
+3. Mở `/admin.html`, bấm **Kết nối bot**.
+4. Mời bot vào nhóm và nhắn `@tên-bot xin chào`. Nhóm hiện trong Admin; đặt tên rồi bấm **Bật**.
+5. Soạn bài, đặt giờ. Gõ `{ctkm}` ở chỗ muốn tự điền sản phẩm Flash Sale đang chạy.
+
+- Mỗi khung giờ chỉ gửi một lần vào mỗi nhóm. Server khởi động lại thì gửi bù nếu trễ không quá 30 phút.
+- Tin lỗi không tự gửi lại (trừ khi Zalo báo quá tải) để tránh gửi trùng; xem nhật ký rồi bấm **Gửi ngay**.
+- Biến tùy chọn: `PUBLIC_URL` khi địa chỉ webhook khác địa chỉ mở Admin.
+- Kiểm thử: `npm test`; thêm `TEST_DATABASE_URL` trỏ tới một Postgres **trống** để chạy cả phần gửi giả lập (bài này xóa bảng cũ).
