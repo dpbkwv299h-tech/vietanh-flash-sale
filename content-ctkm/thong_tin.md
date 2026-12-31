@@ -3,8 +3,8 @@
 Thay "(điền)" bằng thông tin thật. Ô chưa điền sẽ không xuất hiện trong bài.
 Chỉ ghi thông tin được phép công khai với khách.
 
-- Tên siêu thị: (điền)
-- Địa chỉ: (điền)
+- Tên siêu thị: Bách Hóa Xanh 101 Phạm Văn Chiêu
+- Địa chỉ: 101 Phạm Văn Chiêu
 - Miền: (điền, ví dụ Miền Nam - HCM)
 - Giờ mở cửa: (điền)
 - Số điện thoại hoặc Zalo đặt hàng: (điền)
