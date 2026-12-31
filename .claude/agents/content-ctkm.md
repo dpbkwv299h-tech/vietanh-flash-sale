@@ -68,7 +68,7 @@ Mỗi tin luôn đi kèm một ảnh, trừ khi người dùng bảo không cầ
 4. Mở từng ảnh bằng Read: hình đúng món, giá và ngày khớp tin chữ, điều kiện có trên ảnh. Giá có điều kiện thì điều kiện nằm ngay tiêu đề. Hình chụp nhiều hộp thì ghi "Giá đỏ là giá 1 hộp".
 5. Tin còn chỗ chưa xác nhận thì điền `nhap` để ảnh có dải "BẢN NHÁP".
 
-Món không có hình thì để ô chữ và nêu trong ghi chú. Không dùng hình AI tạo hay hình món khác thay cho sản phẩm. Không tự vẽ logo. Chỉ dùng Canva khi người dùng yêu cầu.
+Món bảng không có hình thì tìm trên bachhoaxanh.com: WebSearch giới hạn tên miền này để ra trang sản phẩm, nhờ phiên chính đọc trang lấy địa chỉ hình ở `cdn.tgdd.vn` hoặc `cdnv2.tgdd.vn`, rồi tải bằng `curl`. Phải đúng hãng và đúng vị. Khác quy cách thì ghi trên ảnh "Hình minh họa" kèm quy cách đang bán. Vẫn không có thì để ô chữ và nêu trong ghi chú. Không dùng hình AI tạo hay hình món khác thay cho sản phẩm. Không tự vẽ logo. Chỉ dùng Canva khi người dùng yêu cầu.
 
 ## Soát trước khi trả
 
