@@ -7,6 +7,10 @@
 // gia "50.000", gia_cu "65.000" (tự gạch ngang), chu: dòng nhỏ thay giá cũ, ví dụ "giá 1 hộp", "Mua lẻ 65.000đ".
 // nhan: điều kiện sát giá món giữa, ví dụ "Mua từ 3 giỏ, mỗi giỏ". dau: ["GIẢM", "50%"] là dấu tròn.
 // ngay_nhan "Áp dụng đến", ngay "31/12/2030". nen: "tet" (mặc định) hoặc "xanh" cho đợt không phải Tết.
+// Mẫu "anh-chup" cho một món có ảnh chụp thật, ảnh phủ nửa trên, 1-2 ô giá ở dưới:
+// { file, mau: "anh-chup", tieu_de, phu_de, hinh, tam?, gia: [{ ten, gia, chu, nhan? }], ngay_nhan?, ngay?, nhap? }
+//   gia: ô cuối tô vàng, to nhất. nhan: dấu đỏ trên ô, ví dụ "Tiết kiệm 5.000đ". tam: "50% 30%" là chỗ cần thấy khi ảnh bị cắt.
+// file đuôi .jpg thì xuất JPEG cho nhẹ, nên dùng với mẫu này.
 // Hình (đường dẫn so với tin.json) nền trắng được tự tách nền. Vỏ hộp trắng bị mất thì giảm hoặc tăng nguong (mặc định 242),
 // vẫn mất thì ghi da_giac: [[x,y],...] là các góc hộp tính theo điểm ảnh gốc. canh: true giữ nguyên hình chụp có khung cảnh.
 // hinh2: hình hộp thứ hai đặt cạnh, khi một giá áp dụng cho hai loại.
@@ -65,11 +69,28 @@ s{text-decoration-thickness:2px}
 .ck{left:0;right:0;bottom:0;height:128px;background:linear-gradient(#0a7d3c,#04542a);border-top:5px solid #ffd23c;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 48px var(--day)}
 .ck b{font-size:31px;color:#ffe25c;line-height:1.2;display:block}.ck i{font-style:normal;font-size:24px;display:block;line-height:1.35}.ph2{text-align:right;white-space:nowrap}
 .dc{left:0;right:0;bottom:0;height:42px;line-height:41px;background:#ffd23c;color:#04542a;text-align:center;font-size:25px;white-space:nowrap}
-.nh{left:0;top:40px;background:#111;color:#fff;font-size:22px;padding:8px 16px;border-radius:0 14px 14px 0;max-width:370px}`;
+.nh{left:0;top:40px;background:#111;color:#fff;font-size:22px;padding:8px 16px;border-radius:0 14px 14px 0;max-width:370px}
+.chup{background:#04572b!important}.chup .logo{height:92px;width:auto;left:50%;transform:translateX(-50%);border-radius:0 0 22px 22px;box-shadow:none}
+.nen{left:0;top:110px;width:1080px;height:900px;object-fit:cover}
+.mo{inset:0 0 auto;height:400px;background:linear-gradient(#04572b 30%,#04572be0 62%,#04572b00)}.mo2{left:0;right:0;top:770px;height:250px;background:linear-gradient(#04572b00,#04572b 92%)}
+.chup .h1{top:100px;font:400 136px/1.15 LB;color:#ffe45c;-webkit-text-stroke:0;filter:none;text-shadow:0 5px 0 #02371a,0 10px 22px #0008}.chup .sub{top:262px;font-size:36px;text-shadow:0 2px 8px #000a}
+.og{top:920px;left:50px;right:50px;height:276px;display:flex;gap:28px}
+.gi{flex:1;min-width:0;position:relative;background:#fff;color:#04572b;border-radius:30px;text-align:center;display:flex;flex-direction:column;justify-content:center;box-shadow:0 14px 34px #0007}
+.gi .n{font-size:36px;white-space:nowrap}.gi .p{font-size:88px;line-height:1.2;letter-spacing:-3px}.gi .p .u{font-size:.5em;vertical-align:.55em;margin:0}.gi .o{font-size:30px;white-space:nowrap}
+.gi:last-child{flex:1.55;background:linear-gradient(#ffe95f,#ffc81c);color:#c4130c}.gi:last-child .p{font-size:118px}
+.dd{position:absolute;top:-34px;right:26px;background:#d3170e;color:#fff;border-radius:40px;padding:8px 26px;font-size:30px;white-space:nowrap}
+.hn{top:1222px;width:100%;text-align:center;font-size:34px;color:#ffe45c}.chup .dc{height:72px;line-height:70px;background:#ffe45c;color:#04572b;font-size:33px}`;
 
 const gia = g => `${esc(String(g).replace(/đ$/, ""))}<span class="u">đ</span>`;
 const chu = s => `<div class="n vua">${esc(s.ten)}</div><div class="p">${gia(s.gia)}</div>${s.gia_cu || s.chu ? `<div class="o vua">${s.gia_cu ? `<s>${esc(String(s.gia_cu).replace(/đ$/, ""))}đ</s> ` : ""}${esc(s.chu)}</div>` : ""}`;
 const anh = (s, k, tach) => { const p = s[k]; return p ? `<img class="${s.canh ? "r" : tach ? "tach" : ""}" data-ng="${+s.nguong || 242}" data-dg='${k === "hinh" && s.da_giac ? JSON.stringify(s.da_giac) : ""}' src="${uri(path.resolve(goc, p))}">` : ""; };
+
+const trangChup = t => `<!doctype html><html lang="vi"><meta charset="utf-8"><style>${css}</style><body class="chup">
+<img class="a nen" style="object-position:${esc(t.tam ?? "50% 50%")}" src="${uri(path.resolve(goc, t.hinh))}"><div class="a mo"></div><div class="a mo2"></div>
+<img class="a logo" src="${uri(mau("logo.png"))}"><div class="a h1 vua" data-max="1000">${esc(t.tieu_de)}</div><div class="a sub vua" data-max="960">${esc(t.phu_de)}</div>
+<div class="a og">${t.gia.map(s => `<div class="gi">${s.nhan ? `<span class="dd">${esc(s.nhan)}</span>` : ""}<div class="n vua">${esc(s.ten)}</div><div class="p vua">${gia(s.gia)}</div><div class="o vua">${esc(s.chu)}</div></div>`).join("")}</div>
+${t.nhap ? `<div class="a nh">BẢN NHÁP: ${esc(t.nhap)}</div>` : ""}${t.ngay ? `<div class="a hn">${esc(t.ngay_nhan)} ${esc(t.ngay)}</div>` : ""}
+${sieuThi ? `<div class="a dc">${esc(sieuThi)}</div>` : ""}</body></html>`;
 
 function trang(t) {
   const phu = t.phu ?? [], lon = !phu.length, tet = (t.nen ?? "tet") === "tet";
@@ -94,6 +115,16 @@ ${t.nhap ? `<div class="a nh">BẢN NHÁP: ${esc(t.nhap)}</div>` : ""}
 ${sieuThi ? `<div class="a dc">${esc(sieuThi)}</div>` : ""}</body></html>`;
 }
 
+// Chạy trong trang: cắt dải trắng quanh ảnh chụp (ảnh tải từ sàn hay bị chèn cho vuông)
+async function catVien() {
+  const im = document.querySelector(".nen"); if (!im) return;
+  const w = im.naturalWidth, h = im.naturalHeight, c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const p = g.getImageData(0, 0, w, h).data, tr = (x, y) => { const i = (y * w + x) * 4; return Math.min(p[i], p[i + 1], p[i + 2]) > 244; };
+  const day = (n, f) => { let k = 0; for (let i = 0; i < n; i += 4) k += f(i); return k > n / 4 * .98; }, hang = y => day(w, x => tr(x, y)), cot = x => day(h, y => tr(x, y));
+  let y0 = 0, y1 = h, x0 = 0, x1 = w; while (y0 < h / 3 && hang(y0)) y0++; while (y1 > h * 2 / 3 && hang(y1 - 1)) y1--; while (x0 < w / 3 && cot(x0)) x0++; while (x1 > w * 2 / 3 && cot(x1 - 1)) x1--;
+  if (x1 - x0 === w && y1 - y0 === h) return;
+  const r = Object.assign(document.createElement("canvas"), { width: x1 - x0, height: y1 - y0 }); r.getContext("2d").drawImage(c, -x0, -y0); im.src = r.toDataURL(); await im.decode();
+}
 // Chạy trong trang: tách nền trắng từ mép ảnh vào, cắt sát sản phẩm
 async function tachNen() {
   for (const im of document.querySelectorAll("img.tach")) {
@@ -143,14 +174,17 @@ function vuaChu() {
   fs.mkdirSync(ra, { recursive: true });
   const br = await chromium.launch();
   const lam = async t => {
-    if (!(t.chinh?.length >= 1 && t.chinh.length <= 3) || ![0, 2, 3].includes((t.phu ?? []).length)) throw new Error(`${t.file}: cần 1-3 món chính và 0, 2 hoặc 3 món phụ`);
+    const chup = t.mau === "anh-chup";
+    if (t.mau && !chup) throw new Error(`${t.file}: không có mẫu "${t.mau}"`);
+    if (chup) { if (!t.hinh || ![1, 2].includes(t.gia?.length)) throw new Error(`${t.file}: mẫu anh-chup cần hinh và 1-2 giá`); }
+    else if (!(t.chinh?.length >= 1 && t.chinh.length <= 3) || ![0, 2, 3].includes((t.phu ?? []).length)) throw new Error(`${t.file}: cần 1-3 món chính và 0, 2 hoặc 3 món phụ`);
     const pg = await br.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: 2 });
-    await pg.setContent(trang(t));
+    await pg.setContent(chup ? trangChup(t) : trang(t));
     await pg.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
-    await pg.evaluate(tachNen);
+    await pg.evaluate(chup ? catVien : tachNen);
     const tran = await pg.evaluate(vuaChu);
     if (tran.length) { process.exitCode = 1; console.error(`LỖI ${t.file}: chữ bị tràn: ${tran.join(" | ")}`); }
-    const p = path.join(ra, t.file); await pg.screenshot({ path: p }); await pg.close(); console.log(p);
+    const p = path.join(ra, t.file); await pg.screenshot(/\.jpe?g$/i.test(p) ? { path: p, type: "jpeg", quality: 88 } : { path: p }); await pg.close(); console.log(p);
   };
   try { for (let i = 0; i < ds.length; i += 4) await Promise.all(ds.slice(i, i + 4).map(lam)); } catch (e) { console.error("LỖI " + e.message); process.exitCode = 1; }
   await br.close();

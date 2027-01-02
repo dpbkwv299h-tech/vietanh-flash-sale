@@ -45,6 +45,7 @@ Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội du
 - Agent: `.claude/agents/content-ctkm.md`
 - Tên siêu thị, địa chỉ, liên hệ, bài mẫu: điền vào `content-ctkm/thong_tin.md`
 - Ảnh kèm tin: `content-ctkm/tao_anh.cjs` (cần Playwright và mạng mở `drive.google.com`, `lh3.googleusercontent.com`, `cdn.tgdd.vn`, `cdnv2.tgdd.vn`)
+- Hai mẫu ảnh: nhiều món (nền Tết hoặc xanh) và `anh-chup` cho một món có ảnh chụp thật kèm 1-2 mức giá; cách ghi ở đầu `tao_anh.cjs`
 - Nền và logo của mẫu ảnh: `content-ctkm/mau/`
 - Font Be Vietnam Pro và Lobster trong `content-ctkm/font/` theo giấy phép OFL
 - Bài đã lưu nằm ở `content-ctkm/ket-qua/`, được `.gitignore` chặn.

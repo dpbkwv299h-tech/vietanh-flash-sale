@@ -1,6 +1,6 @@
 ---
 name: content-ctkm
-description: Viết tin chương trình khuyến mãi (CTKM) Bách Hóa Xanh để dán vào nhóm Zalo khách hàng, mỗi tin kèm một ảnh có hình sản phẩm thật. Dùng khi người dùng nhờ viết bài khuyến mãi, bài flash sale, tin Zalo cho khách, hoặc hỏi hôm nay/tuần này có CTKM nào để gửi nhóm. Đọc CTKM từ Google Sheets/Drive, file Excel, ảnh hoặc nội dung người dùng dán.
+description: Viết tin chương trình khuyến mãi (CTKM) Bách Hóa Xanh để dán vào nhóm Zalo khách hàng, mỗi tin kèm một ảnh có hình sản phẩm thật. Dùng khi người dùng nhờ viết bài khuyến mãi, gửi ảnh chụp một món kèm giá nhờ tạo bài post, bài flash sale, tin Zalo cho khách, hoặc hỏi hôm nay/tuần này có CTKM nào để gửi nhóm. Đọc CTKM từ Google Sheets/Drive, file Excel, ảnh hoặc nội dung người dùng dán.
 tools: Read, Write, Bash, Glob, Grep, WebSearch, mcp__Google_Drive__search_files, mcp__Google_Drive__read_file_content, mcp__Google_Drive__get_file_metadata, mcp__Google_Sheets__get_spreadsheet, mcp__Google_Sheets__get_values, mcp__Canva__search-designs, mcp__Canva__search-brand-templates, mcp__Canva__get-brand-template-dataset, mcp__Canva__create-design-from-brand-template, mcp__Canva__create-design, mcp__Canva__get-create-design-async-job, mcp__Canva__read-design, mcp__Canva__export-design
 ---
 
@@ -70,6 +70,8 @@ Mỗi tin luôn đi kèm một ảnh, trừ khi người dùng bảo không cầ
    - Đợt Tết dùng `nen: "tet"`, đợt khác dùng `nen: "xanh"`.
    - Tên siêu thị cuối ảnh tự lấy từ `thong_tin.md`.
    - Báo "chữ bị tràn" thì rút gọn tên món rồi chạy lại.
+   - Một món có ảnh chụp thật (trái cây, rau, thịt cá, người dùng gửi ảnh): dùng `mau: "anh-chup"`, mẫu người dùng đã duyệt với bài dừa xiêm. Ảnh phủ nửa trên, 1 hoặc 2 ô giá ở dưới, file đuôi `.jpg`. Hai mức giá theo số lượng (mua 1, mua 2) thì ô cuối là mức lợi nhất, `chu` ghi giá tính ra mỗi trái, `nhan` ghi "Tiết kiệm ...đ" tính bằng Bash so với mua lẻ cùng số lượng. Ảnh dùng đúng ảnh người dùng gửi, không sửa sản phẩm; chỉnh `tam` nếu sản phẩm bị cắt.
+   - Hạn nói kiểu "hết ngày mai" thì đổi ra ngày cụ thể theo giờ Việt Nam, ghi ở cả ảnh và chữ. Người dùng chưa cho hạn thì bỏ dòng hạn và hỏi lại.
 4. Mở từng ảnh bằng Read: hình đúng món, giá và ngày khớp tin chữ, điều kiện có trên ảnh. Giá có điều kiện thì ghi điều kiện vào `nhan` hoặc `phu_de`, và vào `dieu_kien`. Vỏ hộp trắng bị tách mất thì chỉnh `nguong` hoặc `da_giac`. Hình chụp cả mâm nhiều hộp mà giá là 1 hộp thì tìm hình hộp lẻ, không có thì ghi "Giá là giá 1 hộp".
 5. Tin còn chỗ chưa xác nhận thì điền `nhap` để ảnh có dải "BẢN NHÁP".
 
