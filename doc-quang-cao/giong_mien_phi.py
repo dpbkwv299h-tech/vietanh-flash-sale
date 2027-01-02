@@ -10,11 +10,26 @@ import argparse
 import os
 import subprocess
 import sys
+import wave
 
 MIEN_NAM = {
     "Thùy Dung": "nữ, đọc tin", "Thục Đoan": "nữ, kể chuyện", "Mỹ Duyên": "nữ, đọc truyện", "Kim Thanh": "nữ, đọc truyện",
     "Minh Triết": "nam, đọc tin", "Adam": "nam, tự nhiên", "Thái Sơn": "nam, kể chuyện", "Đức Trí": "nam, đọc truyện",
 }
+
+
+def quang_cao(tep, so_chu):
+    """Chỉnh giọng theo lối đọc quảng cáo bán hàng: bỏ nghỉ thừa, khoảng 4 chữ/giây, cao và sáng hơn."""
+    def ff(loc):
+        tam = tep + ".tam.wav"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tep, "-af", loc, tam], check=True)
+        os.replace(tam, tep)
+
+    ff("silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.3:stop_threshold=-45dB:stop_silence=0.25")
+    with wave.open(tep) as w:
+        nhanh = min(1.25, max(1.0, 4.1 * w.getnframes() / w.getframerate() / so_chu))
+    ff(f"rubberband=tempo={nhanh:.3f}:pitch={2 ** (1 / 12):.4f}:formant=preserved:pitchq=quality,"
+       "highpass=f=90,equalizer=f=3200:t=q:w=1:g=3,acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2")
 
 
 def main():
@@ -24,6 +39,7 @@ def main():
     p.add_argument("--giong", default="Mỹ Duyên", choices=MIEN_NAM, help=str(MIEN_NAM))
     p.add_argument("--cham", type=float, default=1.0, help="lớn hơn 1 là đọc chậm lại (0.8-1.5)")
     p.add_argument("--bien-hoa", type=float, default=0.8, help="0.6 đều và chắc, 1.0 lên xuống nhiều nhưng dễ đọc sai hơn")
+    p.add_argument("--quang-cao", action="store_true", help="lối đọc quảng cáo bán hàng: nhanh, cao, sáng giọng")
     a = p.parse_args()
     if not 0.8 <= a.cham <= 1.5:
         sys.exit("--cham từ 0.8 đến 1.5")
@@ -54,6 +70,8 @@ def main():
     for giong, loi in luot:
         doan += [may.infer(loi, voice=giong, temperature=a.bien_hoa, silence_p=0.4), nghi]
     may.save(np.concatenate(doan[:-1]), a.ra)
+    if a.quang_cao:
+        quang_cao(a.ra, sum(len(l.split()) for _, l in luot))
     if a.cham != 1:
         tam = a.ra + ".tam.wav"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", a.ra, "-af", f"atempo={1 / a.cham}", tam], check=True)
