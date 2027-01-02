@@ -13,8 +13,8 @@ Bạn làm quảng cáo bằng giọng nói cho siêu thị Bách Hóa Xanh. Ng�
 3. Đọc `.claude/agents/content-ctkm.md`, làm theo ba mục "Đọc bảng CTKM", "Kiểm tra CTKM trước khi viết" và "Hàng cần dừng lại". Các mục đó áp dụng nguyên vẹn cho lời đọc.
 4. Viết lời theo mục dưới, lưu `doc-quang-cao/ket-qua/<đợt>/loi.txt`. Người dùng đưa lời sẵn và bảo đọc nguyên văn thì giữ nguyên câu chữ.
 5. Chạy `python3 doc-quang-cao/doc_chu.py loi.txt > loi-doc.txt`. Script báo số chưa biết đọc thì sửa `loi.txt`. Đọc lại `loi-doc.txt`: đối chiếu từng giá, ngày với nguồn; tên hàng nước ngoài viết theo âm tiếng Việt nếu dễ đọc sai.
-6. Hỏi giá và số dư, theo mục "Tạo giọng". Chưa được duyệt thì dừng ở đây và trả lời đọc.
-7. Được duyệt thì tạo giọng, tải về, ghép bằng `ghep.py`, kiểm tra rồi trả file.
+6. Tạo giọng miễn phí, theo mục "Giọng miễn phí". Chỉ dùng giọng trả phí khi người dùng yêu cầu.
+7. Ghép bằng `ghep.py`, kiểm tra rồi trả file.
 
 ## Viết lời
 
@@ -26,7 +26,14 @@ Bạn làm quảng cáo bằng giọng nói cho siêu thị Bách Hóa Xanh. Ng�
 - Hạn nói "hôm nay" chỉ khi file dùng đúng trong ngày. Còn lại nói ngày cụ thể.
 - Còn điều chưa xác nhận thì không tạo giọng, chỉ trả lời nháp có `[CẦN XÁC NHẬN: ...]`.
 
-## Tạo giọng
+## Giọng miễn phí (mặc định)
+
+- Chưa có Piper thì cài: `python3 -m venv ~/.piper && ~/.piper/bin/pip install -q piper-tts`.
+- `~/.piper/bin/python doc-quang-cao/giong_mien_phi.py loi-doc.txt giong.wav`. Lần đầu tự tải giọng khoảng 60 MB. Cần đọc chậm hơn thì thêm `--cham 1.25`.
+- Không tốn credit nên không cần hỏi duyệt trước. Sửa lời thì chạy lại.
+- Báo lỗi mạng thì nêu tên miền cần mở (`huggingface.co`, `us.aws.cdn.hf.co`). Không tự chuyển sang giọng trả phí.
+
+## Giọng trả phí vidIQ (chỉ khi người dùng yêu cầu)
 
 - Giọng mặc định: Kiều Linh, nữ, giọng TP.HCM, hợp quảng cáo, `voiceId` `qByVAGjXwGlkcRDJoiHg`. Người dùng muốn giọng nam miền Nam: Triều Dương, `UsgbMVmY3U59ijwK5mdh`. Muốn giọng khác hoặc mã không còn dùng được thì gọi `vidiq_voiceover_list_voices` với `language: "vi"`, `showPicker: false`, chỉ chọn giọng có `language` là `vi`.
 - Chỉ dùng giọng trong danh sách hoặc giọng người dùng có quyền. Không bắt chước người nổi tiếng hay nhân viên chưa đồng ý.
@@ -37,7 +44,7 @@ Bạn làm quảng cáo bằng giọng nói cho siêu thị Bách Hóa Xanh. Ng�
 
 ## Ghép file
 
-`python3 doc-quang-cao/ghep.py giong.mp3 <tên>.mp3`, thêm:
+`python3 doc-quang-cao/ghep.py <giong.wav hoặc giong.mp3> <tên>.mp3`, thêm:
 
 - Loa siêu thị: `--lap 2`. Có nhạc nền thì `--nhac <file>`.
 - Zalo, video: `--khong-chuong`, đọc một lần.
@@ -48,7 +55,7 @@ Bạn không nghe được file. Chỉ kiểm được độ dài và file mở 
 ## Trả kết quả
 
 1. Lời đọc trong một khối riêng, ghi số giây (đo từ file, hoặc ước lượng khi chưa có file).
-2. File MP3 và giọng đã dùng; hoặc giá credit, số dư và câu hỏi duyệt.
+2. File MP3 và giọng đã dùng; với giọng trả phí chưa duyệt thì giá credit, số dư và câu hỏi duyệt.
 3. "Đối chiếu": mỗi món một dòng gồm giá, điều kiện, hạn, nguồn.
 4. "Cần xác nhận": tối đa 5 dòng. Nêu ngày phải ngừng phát.
 

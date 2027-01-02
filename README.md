@@ -61,10 +61,12 @@ Tạo file MP3 giọng đọc tiếng Việt để phát loa siêu thị, gửi 
 
 > Dùng agent doc-quang-cao làm bài đọc loa: dừa xiêm 9.500đ/trái, đến hết 05/01
 
-Agent viết lời, báo giá credit, chờ bạn duyệt rồi mới tạo giọng.
+Mặc định dùng giọng miễn phí Piper, chạy trên máy, không cần tài khoản. Muốn giọng vidIQ (tốn credit) thì nói rõ, agent báo giá và chờ duyệt.
 
 - Agent: `.claude/agents/doc-quang-cao.md`
 - Đổi giá, ngày, đơn vị thành chữ đọc: `doc-quang-cao/doc_chu.py`
 - Ghép chuông, nhạc nền, lặp lời, chỉnh đều âm lượng: `doc-quang-cao/ghep.py` (cần ffmpeg)
-- Cần kết nối vidIQ (giọng đọc); Google Drive và Sheets nếu lấy CTKM từ bảng
+- Giọng miễn phí: `doc-quang-cao/giong_mien_phi.py` (cần `pip install piper-tts`, mạng mở `huggingface.co` và `us.aws.cdn.hf.co` ở lần tải đầu)
+- Giọng `vi_VN-vais1000-medium` tạo từ bộ dữ liệu VAIS-1000, giấy phép CC BY 4.0: https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+- Kết nối vidIQ chỉ cần cho giọng trả phí; Google Drive và Sheets nếu lấy CTKM từ bảng
 - File tạo ra nằm ở `doc-quang-cao/ket-qua/`, được `.gitignore` chặn
