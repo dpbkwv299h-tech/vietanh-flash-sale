@@ -61,7 +61,7 @@ Tạo file MP3 giọng đọc tiếng Việt để phát loa siêu thị, gửi 
 
 > Dùng agent doc-quang-cao làm bài đọc loa: dừa xiêm 9.500đ/trái, đến hết 05/01
 
-Mặc định dùng giọng nữ miền Nam miễn phí (Thục Đoan), chạy trên máy, không cần tài khoản. Muốn giọng vidIQ (tốn credit) thì nói rõ, agent báo giá và chờ duyệt.
+Mặc định dùng giọng nữ miền Nam miễn phí (Mỹ Duyên), chạy trên máy, không cần tài khoản. Muốn giọng vidIQ (tốn credit) thì nói rõ, agent báo giá và chờ duyệt.
 
 - Agent: `.claude/agents/doc-quang-cao.md`
 - Đổi giá, ngày, đơn vị thành chữ đọc: `doc-quang-cao/doc_chu.py`
