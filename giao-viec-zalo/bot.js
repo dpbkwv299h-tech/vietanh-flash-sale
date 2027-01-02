@@ -3,7 +3,7 @@ import * as V from "./viec.js";
 import { goi, taiAnh, coBot } from "./zalo.js";
 import { docLenh, GIUP } from "./lenh.js";
 import * as N from "./loi-nhan.js";
-import { ketQua } from "./khuyen-mai.js";
+import { ketQua, tachNhom, doiNhomKM } from "./khuyen-mai.js";
 const { pool, tx, xepTin } = V;
 export const bot = { ten: "", vaoNhom: null, loi: null, webhook: false };
 const sai = new Map();
@@ -102,14 +102,15 @@ export async function nhanTin(body) {
   const l = docLenh(String(m.text ?? m.caption ?? ""), { tenBot: bot.ten, nguoi });
   const ch = Object.fromEntries((await pool.query("SELECT khoa, gia_tri FROM cau_hinh WHERE khoa IN ('nhom','nhom_km')")).rows.map(r => [r.khoa, r.gia_tri]));
   // Nhóm khách hàng: bot chỉ gửi khuyến mãi, không trả lời gì về việc nội bộ, kể cả khi nhân viên gọi.
-  if (nhom && (chat === ch.nhom_km || l.loai === "nhom_km")) {
+  if (nhom && (tachNhom(ch.nhom_km).includes(chat) || l.loai === "nhom_km")) {
     if (toi?.vai !== "quan_ly") return;
     if (l.loai === "nhom_km") {
       if (chat === ch.nhom) return traLoi("Nhóm này đang dùng để giao việc rồi, chọn nhóm khác gửi khuyến mãi nha.");
-      await pool.query("INSERT INTO cau_hinh VALUES('nhom_km',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1", [chat]);
+      const so = await tx(c => doiNhomKM(c, chat, true));
+      if (so > 1 && toi.zalo_chat) await tx(c => xepTin(c, toi.zalo_chat, `Giờ mình gửi khuyến mãi vào ${so} nhóm khách nha. Muốn bỏ nhóm nào thì nhắn trong nhóm đó: ngừng gửi khuyến mãi.`));
       return traLoi("Ok, từ giờ mình gửi khuyến mãi vào nhóm này nha.");
     }
-    if (l.loai === "tat_km") { await pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'"); return traLoi("Ok, mình ngừng gửi khuyến mãi ở đây nha."); }
+    if (l.loai === "tat_km") { await tx(c => doiNhomKM(c, chat, false)); return traLoi("Ok, mình ngừng gửi khuyến mãi ở đây nha."); }
     return;
   }
   if (nhom && !toi && chat !== ch.nhom) return; // nhóm lạ, người lạ: im lặng

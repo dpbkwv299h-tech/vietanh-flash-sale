@@ -17,7 +17,15 @@ export function chia(ds, ngay) {
   return o;
 }
 const dangChay = async (c, ngay) => (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE bat AND NOT xoa AND dang_luc IS NULL AND tu<=$1 AND den>=$1 ORDER BY id`, [ngay])).rows;
-const nhomKM = async c => (await c.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom_km'")).rows[0]?.gia_tri;
+// Các nhóm khách, mỗi dòng một nhóm, theo thứ tự thêm vào.
+export const tachNhom = s => (s ?? "").split("\n").filter(Boolean);
+const nhomKM = async c => tachNhom((await c.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom_km'")).rows[0]?.gia_tri);
+export async function doiNhomKM(c, chat, them) {
+  await c.query("SELECT pg_advisory_xact_lock(771206)");
+  const cu = (await nhomKM(c)).filter(x => x !== chat || them), ds = them && !cu.includes(chat) ? [...cu, chat] : cu;
+  if (ds.length) await c.query("INSERT INTO cau_hinh VALUES('nhom_km',$1) ON CONFLICT(khoa) DO UPDATE SET gia_tri=$1", [ds.join("\n")]); else await c.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'");
+  return ds.length;
+}
 const lay = async (c, id) => { const k = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE id=$1 AND NOT xoa FOR UPDATE`, [/^\d{1,9}$/.test(id) ? +id : 0])).rows[0]; if (!k) throw new Loi("Không tìm thấy khuyến mãi này.", 404); return k; };
 const diaChi = async c => (await c.query("SELECT gia_tri FROM cau_hinh WHERE khoa='dia_chi'")).rows[0]?.gia_tri ?? "";
 // Bài đăng một lần gửi nguyên văn, không thêm câu chào hay địa chỉ.
@@ -57,8 +65,8 @@ export function xemTruoc(b, nay = Date.now()) {
 export async function danhSach(c, nay = new Date()) {
   const ngay = ngayVN(nay), gio = vn(nay).getUTCHours();
   const mai = gio >= KHUNG.at(-1) ? ngayVN(+nay + 864e5) : ngay; // hết khung hôm nay thì cho xem lịch ngày mai
-  const o = chia(await dangChay(c, mai), mai);
-  return { dia_chi: await diaChi(c), nhom: !!await nhomKM(c), ngay: mai, hom_nay: mai === ngay, lich: KHUNG.map((g, i) => ({ gio: g, qua: mai === ngay && gio >= g, ten: o[i].map(k => k.ten) })),
+  const o = chia(await dangChay(c, mai), mai), so = (await nhomKM(c)).length;
+  return { dia_chi: await diaChi(c), nhom: !!so, so_nhom: so, ngay: mai, hom_nay: mai === ngay, lich: KHUNG.map((g, i) => ({ gio: g, qua: mai === ngay && gio >= g, ten: o[i].map(k => k.ten) })),
     ds: (await c.query(`SELECT ${COT}, den<$1 AS het FROM khuyen_mai WHERE NOT xoa AND den>=$1::date-30 ORDER BY den<$1, dang_xong IS NOT NULL, tu, dang_luc, id`, [ngay])).rows };
 }
 export async function them(c, toi, b) { await luuDiaChi(c, b); return (await c.query("INSERT INTO khuyen_mai(ten,noi_dung,san_pham,tu,den,dang_luc,bat,tao_boi) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", [...doc(b), b.bat !== false, toi.id])).rows[0]; }
@@ -67,7 +75,7 @@ export async function sua(c, id, b) {
   if (b.bat && !k.bat && k.dang_luc && !k.dang_xong && k.dang_luc <= Date.now() && !b.dang) throw new Loi("Giờ đăng đã qua. Bấm Sửa để chọn giờ khác nha.", 409);
   if (Object.keys(b).every(x => x === "bat")) return void await c.query("UPDATE khuyen_mai SET bat=$2 WHERE id=$1", [k.id, !!b.bat]);
   const m = doc({ ...k, ...b }), giu = m[0] === k.ten && m[1] === k.noi_dung && +m[5] === +k.dang_luc; // đổi bài hay giờ thì gửi lại bản xem trước
-  await luuDiaChi(c, b); await c.query("UPDATE khuyen_mai SET ten=$2,noi_dung=$3,san_pham=$4,tu=$5,den=$6,dang_luc=$7,bat=$8,xem_luc=CASE WHEN $9 THEN xem_luc END,dang_xong=NULL,da_gui=NULL,dang_loi=NULL WHERE id=$1", [k.id, ...m, b.bat ?? k.bat, giu]);
+  await c.query("DELETE FROM tin_di WHERE km_id=$1 AND lan=0", [k.id]); await quenLuot(c, k.id); await luuDiaChi(c, b); await c.query("UPDATE khuyen_mai SET ten=$2,noi_dung=$3,san_pham=$4,tu=$5,den=$6,dang_luc=$7,bat=$8,xem_luc=CASE WHEN $9 THEN xem_luc END,dang_xong=NULL,da_gui=NULL,dang_loi=NULL WHERE id=$1", [k.id, ...m, b.bat ?? k.bat, giu]);
 }
 export async function xoa(c, id) { await c.query("UPDATE khuyen_mai SET xoa=TRUE, anh=NULL, ma_anh=NULL WHERE id=$1", [(await lay(c, id)).id]); }
 // Cổng cho trợ lý: chỉ thêm bài hẹn giờ có ảnh, xem trạng thái và tạm dừng. Gọi lại cùng tên cùng giờ thì không tạo bài thứ hai.
@@ -79,8 +87,9 @@ export async function troLyThem(c, b) {
   const r = await them(c, ql, { ten: b.ten, noi_dung: b.noi_dung, dang: b.dang }); await datAnh(c, r.id, dl); return r;
 }
 export async function troLyXem(c) {
-  return { nhom: !!await nhomKM(c), bot: coBot(), quan_ly_nhan_xem_truoc: +(await c.query("SELECT count(*) FROM nguoi WHERE vai='quan_ly' AND hoat_dong AND zalo_chat IS NOT NULL")).rows[0].count,
-    moi_ngay_dang_bat: (await dangChay(c, ngayVN(Date.now()))).length, bai: (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE NOT xoa AND dang_luc>now()-interval '7 days' ORDER BY dang_luc, id`)).rows.map(k => ({ id: k.id, ten: k.ten, dang: k.dang, bat: k.bat, co_anh: !!k.ma_anh, xem_truoc: !!k.xem_luc, da_gui: k.da_gui, loi: k.dang_loi })) };
+  const so = (await nhomKM(c)).length, len = Object.fromEntries((await c.query("SELECT km_id, count(*) FILTER (WHERE xong AND loi IS NULL)::int AS len, count(*)::int AS tong FROM tin_di WHERE km_id IS NOT NULL GROUP BY km_id")).rows.map(r => [r.km_id, `${r.len}/${r.tong}`]));
+  return { nhom: !!so, so_nhom: so, bot: coBot(), quan_ly_nhan_xem_truoc: +(await c.query("SELECT count(*) FROM nguoi WHERE vai='quan_ly' AND hoat_dong AND zalo_chat IS NOT NULL")).rows[0].count,
+    moi_ngay_dang_bat: (await dangChay(c, ngayVN(Date.now()))).length, bai: (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE NOT xoa AND dang_luc>now()-interval '7 days' ORDER BY dang_luc, id`)).rows.map(k => ({ id: k.id, ten: k.ten, dang: k.dang, bat: k.bat, co_anh: !!k.ma_anh, xem_truoc: !!k.xem_luc, da_gui: k.da_gui, len_nhom: len[k.id] ?? null, loi: k.dang_loi })) };
 }
 export async function troLyDung(c, id) { const k = await lay(c, id); if (!k.dang_luc || k.dang_xong) throw new Loi("Bài này không còn chờ đăng.", 409); await c.query("UPDATE khuyen_mai SET bat=FALSE WHERE id=$1", [k.id]); }
 export async function datAnh(c, id, dl) {
@@ -88,17 +97,24 @@ export async function datAnh(c, id, dl) {
   await c.query("UPDATE khuyen_mai SET anh=$2, loai=$3, ma_anh=$4, xem_luc=NULL WHERE id=$1", [k.id, dl, V.loaiAnh(dl), crypto.randomUUID()]);
 }
 export async function boAnh(c, id) { await c.query("UPDATE khuyen_mai SET anh=NULL, ma_anh=NULL, xem_luc=NULL WHERE id=$1", [(await lay(c, id)).id]); }
+// Kết quả từng nhóm của một lượt đăng nằm ở tin_di.km_id; sang lượt mới thì gỡ các dòng đã xong.
+const quenLuot = (c, id, chiLoi = false) => c.query("UPDATE tin_di SET km_id=NULL WHERE km_id=$1 AND xong AND (loi IS NOT NULL OR NOT $2)", [id, chiLoi]);
 const khungNay = nay => { const g = vn(nay).getUTCHours(); return g < 11 ? 0 : g < 15 ? 1 : 2; };
 export async function gui(c, toi, id, vaoNhom) {
   if (!coBot()) throw new Loi("Chưa kết nối Zalo Bot.", 409);
-  const k = await lay(c, id), chat = vaoNhom ? await nhomKM(c) : toi.zalo_chat;
-  if (!chat) throw new Loi(vaoNhom ? "Chưa chọn nhóm khách." : "Nhắn riêng cho bot một câu trước đã, rồi thử lại nha.", 409);
+  const k = await lay(c, id); let ds = vaoNhom ? await nhomKM(c) : toi.zalo_chat ? [toi.zalo_chat] : [];
+  if (!ds.length) throw new Loi(vaoNhom ? "Chưa chọn nhóm khách." : "Nhắn riêng cho bot một câu trước đã, rồi thử lại nha.", 409);
   if (vaoNhom && k.den < ngayVN(Date.now())) throw new Loi("Khuyến mãi này đã hết hạn.", 409);
   // Đăng tay bài một lần thì coi như đã đăng, đến giờ bot không đăng thêm.
   const mot = vaoNhom && !!k.dang_luc;
   if (mot && k.dang_xong && !k.da_gui && !k.dang_loi) throw new Loi("Bài này đang gửi rồi, đợi chút nha.", 409);
+  if (mot && k.dang_loi) { // có nhóm lỗi thì chỉ gửi lại nhóm chưa lên
+    const co = (await c.query("SELECT chat FROM tin_di WHERE km_id=$1 AND xong AND loi IS NULL", [k.id])).rows.map(r => r.chat); ds = ds.filter(x => !co.includes(x));
+    if (!ds.length) throw new Loi("Các nhóm đang chọn đều đã nhận bài này rồi.", 409);
+  }
+  if (mot) await quenLuot(c, k.id, !!k.dang_loi);
   if (mot) await c.query("UPDATE khuyen_mai SET dang_xong=now(), da_gui=NULL, dang_loi=NULL WHERE id=$1", [k.id]);
-  await xep(c, chat, k, khungNay(Date.now()), ngayVN(Date.now()), true, mot);
+  for (const chat of ds) await xep(c, chat, k, khungNay(Date.now()), ngayVN(Date.now()), true, mot);
 }
 // Nhắn người tạo bài; người đó chưa ghép Zalo thì nhắn các quản lý.
 async function chatQL(c, k) {
@@ -110,28 +126,36 @@ async function hong(c, k, loi, khongRo) {
   await c.query("UPDATE khuyen_mai SET dang_xong=COALESCE(dang_xong,now()), dang_loi=$2 WHERE id=$1", [k.id, (khongRo ? "Không chắc đã lên: " : "Chưa đăng: ") + loi]);
   await baoQL(c, k, khongRo ? `Bài "${k.ten}" không chắc đã lên nhóm khách chưa (${loi}). Mở nhóm xem giúp, chưa có thì vào app bấm Gửi nhóm ngay nha.` : `Bài "${k.ten}" chưa đăng được vào nhóm khách: ${loi}. Vào app xem lại giúp nha.`);
 }
-// Bot báo lại kết quả gửi của bài đăng một lần.
+// Bot báo lại kết quả gửi của bài đăng một lần. Đợi đủ các nhóm rồi mới kết luận và báo quản lý một lần.
+const MO = "Không rõ đã lên: ";
 export async function ketQua(c, t, loi, khongRo) {
-  await c.query("UPDATE tin_di SET xong=TRUE, loi=$2 WHERE id=$1", [t.id, loi ?? null]);
-  const k = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE id=$1`, [t.km_id])).rows[0]; if (!k) return;
-  if (loi) await hong(c, k, loi, khongRo); else await c.query("UPDATE khuyen_mai SET da_gui=now(), dang_loi=NULL WHERE id=$1", [k.id]);
+  await c.query("UPDATE tin_di SET xong=TRUE, loi=$2 WHERE id=$1", [t.id, loi ? (khongRo ? MO : "") + loi : null]);
+  const k = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE id=$1 FOR UPDATE`, [t.km_id])).rows[0]; if (!k) return;
+  const ds = (await c.query("SELECT chat, xong, loi FROM tin_di WHERE km_id=$1 ORDER BY id", [k.id])).rows; if (ds.some(x => !x.xong)) return;
+  const hu = ds.filter(x => x.loi), mo = hu.filter(x => x.loi.startsWith(MO)), ly = (mo[0] ?? hu[0])?.loi.replace(MO, "");
+  if (hu.length && ds.length === 1) await hong(c, k, ly, !!mo.length);
+  else if (hu.length) {
+    const nhom = await nhomKM(c), ten = hu.map(x => nhom.indexOf(x.chat) + 1).filter(Boolean).join(", "), so = `${ds.length - hu.length}/${ds.length} nhóm`;
+    await c.query("UPDATE khuyen_mai SET dang_xong=COALESCE(dang_xong,now()), dang_loi=$2 WHERE id=$1", [k.id, `Chắc chắn lên ${so}: ${ly}`]);
+    await baoQL(c, k, `Bài "${k.ten}" chắc chắn lên được ${so}${ten ? `. Nhóm bị lỗi là nhóm thêm thứ ${ten}` : ""} (${ly}). Mở các nhóm xem giúp, nhóm nào chưa có thì vào app bấm Gửi nhóm ngay, mình chỉ gửi lại nhóm bị lỗi.`);
+  } else await c.query("UPDATE khuyen_mai SET da_gui=now(), dang_loi=NULL WHERE id=$1", [k.id]);
 }
 // Bài đăng một lần: 8 giờ sáng (bài đăng sớm thì trước 30 phút) gửi bản xem trước cho quản lý, đúng giờ thì đăng, trễ quá 30 phút thì bỏ.
 export async function guiDung(nay = new Date()) {
   if (!coBot()) return 0;
   return tx(async c => {
-    const ds = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE bat AND NOT xoa AND dang_xong IS NULL AND dang_luc<$1::timestamptz+interval '1 day' ORDER BY dang_luc, id FOR UPDATE SKIP LOCKED`, [nay])).rows, chat = await nhomKM(c); let n = 0, bai = 0;
+    const ds = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE bat AND NOT xoa AND dang_xong IS NULL AND dang_luc<$1::timestamptz+interval '1 day' ORDER BY dang_luc, id FOR UPDATE SKIP LOCKED`, [nay])).rows, nhom = await nhomKM(c), noi = nhom.length > 1 ? `${nhom.length} nhóm khách` : "nhóm khách"; let n = 0, bai = 0;
     for (const k of ds) {
       const con = k.dang_luc - nay, xemTu = Math.min(+lucVN(ngayVN(k.dang_luc) + "T08:00"), k.dang_luc - 30 * 6e4);
       if (con > 0) {
         if (k.xem_luc || +nay < xemTu) continue;
         const ql = await chatQL(c, k); if (!ql.length) continue;
         for (const q of ql) await xep(c, q, k);
-        await baoQL(c, k, chat ? `Xem trước đó nha. ${gio(k.dang_luc, nay)} mình đăng bài "${k.ten}" vào nhóm khách. Kiểm tra giá với hàng còn không giúp. Muốn dừng thì vào app, mục Khuyến mãi, bấm Tạm dừng.` : `Bài "${k.ten}" hẹn ${gio(k.dang_luc, nay)} mà chưa chọn nhóm khách nên chưa đăng được. Vào nhóm khách nhắn: @Tên bot dùng nhóm này gửi khuyến mãi.`);
+        await baoQL(c, k, nhom.length ? `Xem trước đó nha. ${gio(k.dang_luc, nay)} mình đăng bài "${k.ten}" vào ${noi}. Kiểm tra giá với hàng còn không giúp. Muốn dừng thì vào app, mục Khuyến mãi, bấm Tạm dừng.` : `Bài "${k.ten}" hẹn ${gio(k.dang_luc, nay)} mà chưa chọn nhóm khách nên chưa đăng được. Vào nhóm khách nhắn: @Tên bot dùng nhóm này gửi khuyến mãi.`);
         await c.query("UPDATE khuyen_mai SET xem_luc=$2 WHERE id=$1", [k.id, nay]); n++;
       } else if (con < -30 * 6e4) { await hong(c, k, "đã quá giờ hẹn hơn 30 phút"); n++; }
-      else if (!chat) { await hong(c, k, "chưa chọn nhóm khách"); n++; }
-      else { await c.query("UPDATE khuyen_mai SET dang_xong=$2 WHERE id=$1", [k.id, nay]); await xep(c, chat, k, 0, "", false, true, bai++ * CACH); n++; }
+      else if (!nhom.length) { await hong(c, k, "chưa chọn nhóm khách"); n++; }
+      else { await c.query("UPDATE khuyen_mai SET dang_xong=$2 WHERE id=$1", [k.id, nay]); await quenLuot(c, k.id); for (const chat of nhom) await xep(c, chat, k, 0, "", false, true, bai * CACH); bai++; n++; }
     }
     return Math.max(n, bai);
   });
@@ -142,9 +166,9 @@ export async function guiKhung(nay = new Date()) {
   if (i < 0) return 0;
   return tx(async c => {
     if (!(await c.query("INSERT INTO km_khung VALUES($1,$2) ON CONFLICT DO NOTHING", [ngay, KHUNG[i]])).rowCount) return 0;
-    const chat = await nhomKM(c); if (!chat || !coBot()) return 0;
+    const nhom = await nhomKM(c); if (!nhom.length || !coBot()) return 0;
     const ds = chia(await dangChay(c, ngay), ngay)[i];
-    for (const [j, k] of ds.entries()) await xep(c, chat, k, i, ngay, j === 0);
+    for (const chat of nhom) for (const [j, k] of ds.entries()) await xep(c, chat, k, i, ngay, j === 0);
     return ds.length;
   });
 }

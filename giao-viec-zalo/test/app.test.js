@@ -81,7 +81,7 @@ test("dấu vân ảnh", async () => {
 test("toàn bộ luồng", async t => {
   const V = await import("../viec.js");
   await V.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
-  const tin = []; let hongNhom = false, hongAnh = false, roi = false, lanRoi = 0, wh, lanAnh = 0;
+  const tin = []; let hongNhom = false, hongAnh = false, roi = false, hongChat = "", lanRoi = 0, wh, lanAnh = 0;
   const zalo = http.createServer((q, s) => {
     if (q.url === "/anh.jpg") { if (!lanAnh++) { s.statusCode = 404; return s.end(); } return s.end(JPG); } // lần đầu chưa sẵn sàng
     let b = ""; q.on("data", c => b += c).on("end", () => {
@@ -89,7 +89,7 @@ test("toàn bộ luồng", async t => {
       if (k === "getMe") r.result = { id: "b", display_name: "Bot Giao Việc", can_join_groups: true };
       if (k === "setWebhook") wh = j;
       if (k === "sendPhoto" && roi) { lanRoi++; return q.socket.destroy(); }
-      if (k === "sendPhoto") { if (hongAnh) r = { ok: false, error_code: 400, description: "no photo" }; else tin.push({ ...j, text: j.caption }); }
+      if (k === "sendPhoto") { if (hongAnh || j.chat_id === hongChat) r = { ok: false, error_code: 400, description: "no photo" }; else tin.push({ ...j, text: j.caption }); }
       if (k === "sendMessage") { if (hongNhom && j.chat_id === "G") r = { ok: false, error_code: 403, description: "no" }; else tin.push(j); }
       s.end(JSON.stringify(r));
     });
@@ -330,6 +330,28 @@ test("toàn bộ luồng", async t => {
     await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); assert.equal(await M.guiDung(T(dang)), 3);
     const g = (await V.pool.query("SELECT km_id, extract(epoch FROM gui_sau-luc)::int AS s FROM tin_di WHERE km_id=ANY($1) ORDER BY id", [ids])).rows; assert.deepEqual(g.map(r => r.km_id), ids.slice(0, 3)); assert.deepEqual(g.slice(1).map(r => r.s), [15, 30]);
     await V.pool.query("DELETE FROM tin_di WHERE km_id=ANY($1)", [ids]); for (const i of ids) await goi(ql, "DELETE", "/km/" + i); await V.pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'");
+  });
+  await t.test("nhiều nhóm khách", async () => {
+    const M = await import("../khuyen-mai.js"), T = s => new Date(s + ":00+07:00"), ch = async () => (await V.pool.query("SELECT gia_tri FROM cau_hinh WHERE khoa='nhom_km'")).rows[0]?.gia_tri, day = () => goi(ql, "POST", "/thu-tin-sang");
+    const K = (nhom, text, tu = "zL") => gui(tu, nhom, "@Bot Giao Việc " + text, { chat: { id: nhom, chat_type: "GROUP" } }), o = (n, c) => tin.slice(n).filter(x => x.chat_id === c);
+    await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); let n = tin.length; // dữ liệu cũ: một nhóm
+    await K("KH2", "dùng nhóm này gửi khuyến mãi"); await cho(async () => await ch() === "KH\nKH2"); await nhan(/vào 2 nhóm khách/, n); assert.equal(o(n, "KH").length, 0);
+    await K("KH2", "dùng nhóm này gửi khuyến mãi"); await K("KH3", "dùng nhóm này gửi khuyến mãi", "zH"); await cho(() => o(n, "KH2").length === 2); assert.ok(o(n, "KH2").every(x => /^Ok, từ giờ/.test(x.text))); n = tin.length; for (const g of ["KH", "KH2"]) await K(g, "việc của tôi"); await day(); await nhan(/Chào buổi sáng/, n);
+    assert.equal(await ch(), "KH\nKH2", "không thêm trùng, nhân viên không thêm được"); assert.equal(o(n, "KH").length + o(n, "KH2").length, 0, "không lộ việc ở cả hai nhóm"); assert.equal((await goi(ql, "GET", "/km")).j.so_nhom, 2);
+    const them1 = async (ten, dang) => { const id = (await goi(ql, "POST", "/km", { ten, noi_dung: ten, dang })).j.id; await goi(ql, "POST", `/km/${id}/anh`, JPG, "image/jpeg"); return id; }, xem = async id => (await goi(ql, "GET", "/km")).j.ds.find(k => k.id === id);
+    // Hai bài cùng giờ: mỗi nhóm đủ hai bài, trong mỗi nhóm cách 15 giây
+    const a = await them1("Bài A", "2098-04-01T09:00"), b = await them1("Bài B", "2098-04-01T09:00"); assert.equal(await M.guiDung(T("2098-04-01T09:00")), 2); assert.equal(await M.guiDung(T("2098-04-01T09:00")), 0);
+    assert.deepEqual((await V.pool.query("SELECT chat, km_id, extract(epoch FROM gui_sau-luc)::int AS s FROM tin_di WHERE km_id=ANY($1) ORDER BY id", [[a, b]])).rows.map(r => [r.chat, r.km_id, r.s]), [["KH", a, 0], ["KH2", a, 0], ["KH", b, 15], ["KH2", b, 15]]);
+    await V.pool.query("UPDATE tin_di SET gui_sau=now() WHERE km_id=$1", [b]); n = tin.length; await day(); await cho(async () => (await xem(a)).da_gui && (await xem(b)).da_gui);
+    // Một nhóm lỗi: nhóm kia vẫn nhận, báo một lần, gửi lại chỉ vào nhóm lỗi
+    const c = await them1("Bài C", "2098-04-02T09:00"); n = tin.length; hongChat = "KH2"; await M.guiDung(T("2098-04-02T09:00")); await day(); const bao = await nhan(/chắc chắn lên được 1\/2 nhóm.*thứ 2/, n); assert.equal(bao.chat_id, "zL"); hongChat = "";
+    assert.deepEqual([o(n, "KH").length, o(n, "KH2").length], [1, 0]); assert.match((await xem(c)).dang_loi, /1\/2 nhóm/); assert.equal((await xem(c)).da_gui, null);
+    n = tin.length; assert.equal((await goi(ql, "POST", `/km/${c}/gui`)).s, 200); await cho(async () => (await xem(c)).da_gui); assert.deepEqual([o(n, "KH").length, o(n, "KH2").length], [0, 1]); assert.equal((await xem(c)).dang_loi, null);
+    n = tin.length; assert.equal((await goi(ql, "POST", `/km/${c}/gui`)).s, 200); await cho(() => o(n, "KH").length && o(n, "KH2").length); // đăng lại cả bài thì đủ hai nhóm
+    // Khung mỗi ngày cũng vào cả hai nhóm
+    const d = (await goi(ql, "POST", "/km", { ten: "Mỗi ngày", noi_dung: "x", tu: "2026-01-01", den: "2099-01-05" })).j.id; await M.guiKhung(T("2098-05-01T08:00")); assert.deepEqual((await V.pool.query("SELECT chat FROM tin_di WHERE noi_dung LIKE '%MỖI NGÀY%' ORDER BY id")).rows.map(r => r.chat), ["KH", "KH2"]);
+    await K("KH", "ngừng gửi khuyến mãi"); await cho(async () => await ch() === "KH2"); await K("KH2", "ngừng gửi khuyến mãi"); await cho(async () => await ch() === undefined);
+    for (const i of [a, b, c, d]) await goi(ql, "DELETE", "/km/" + i);
   });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);
