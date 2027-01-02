@@ -53,3 +53,18 @@ Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội du
 ### Đăng tin tự động vào nhóm Zalo
 
 Dùng mục Khuyến mãi của ứng dụng giao việc (nhánh `claude/ecstatic-maxwell-i42kts`, thư mục `giao-viec-zalo`), chọn kiểu "Đăng một lần, đúng ngày giờ".
+
+
+## AI Agent đọc quảng cáo
+
+Tạo file MP3 giọng đọc tiếng Việt để phát loa siêu thị, gửi Zalo hoặc lồng video. Nhắn, ví dụ:
+
+> Dùng agent doc-quang-cao làm bài đọc loa: dừa xiêm 9.500đ/trái, đến hết 05/01
+
+Agent viết lời, báo giá credit, chờ bạn duyệt rồi mới tạo giọng.
+
+- Agent: `.claude/agents/doc-quang-cao.md`
+- Đổi giá, ngày, đơn vị thành chữ đọc: `doc-quang-cao/doc_chu.py`
+- Ghép chuông, nhạc nền, lặp lời, chỉnh đều âm lượng: `doc-quang-cao/ghep.py` (cần ffmpeg)
+- Cần kết nối vidIQ (giọng đọc); Google Drive và Sheets nếu lấy CTKM từ bảng
+- File tạo ra nằm ở `doc-quang-cao/ket-qua/`, được `.gitignore` chặn
