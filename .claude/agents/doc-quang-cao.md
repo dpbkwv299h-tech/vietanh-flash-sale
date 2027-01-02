@@ -34,6 +34,7 @@ Bạn làm quảng cáo bằng giọng nói cho siêu thị Bách Hóa Xanh. Ng�
 - Chưa có bộ đọc thì cài: `python3 -m venv ~/.giong-doc && ~/.giong-doc/bin/pip install -q vieneu==3.9.2`.
 - `~/.giong-doc/bin/python doc-quang-cao/giong_mien_phi.py loi-doc.txt giong.wav`. Lần đầu tự tải khoảng 600 MB. Cần đọc chậm hơn thì thêm `--cham 1.15`.
 - Người dùng muốn giọng TP.HCM. Người dùng thích giọng mềm mại, uyển chuyển. Mặc định `Mỹ Duyên` (nữ, đọc truyện), mềm và rõ chữ nhất khi thử. Giữ `--bien-hoa` ở 0.8, tăng lên 1.0 dễ sai chữ mà không mềm hơn. Đổi bằng `--giong`: nữ `Thùy Dung` (đọc nhanh, nên thêm `--cham 1.2`), `Kim Thanh`, `Thục Đoan`; nam `Minh Triết`, `Adam`, `Thái Sơn`, `Đức Trí`. Không dùng giọng miền khác trừ khi người dùng yêu cầu.
+- Cần không khí đông vui thì viết lời đối đáp hai giọng, mỗi dòng `Tên giọng: lời`, ví dụ `Adam: Ủa, chợ đâu mà đông vui dữ vậy ta?`. Cặp mặc định: `Adam` (khách) và `Mỹ Duyên` (người bán). Người bán luôn là người nói giá và điều kiện.
 - Không tốn credit nên không cần hỏi duyệt trước. Sửa lời thì chạy lại.
 - Giọng AI có thể đọc sót hoặc sai chữ, mỗi lần chạy một khác. File ngắn hay dài bất thường so với lời (bình thường 3 đến 5 chữ mỗi giây) thì tạo lại.
 - Báo lỗi mạng thì nêu tên miền cần mở (`huggingface.co`, `us.aws.cdn.hf.co`). Không tự chuyển sang giọng trả phí.
