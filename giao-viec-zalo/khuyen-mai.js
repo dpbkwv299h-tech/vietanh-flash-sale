@@ -4,7 +4,7 @@ import { coBot } from "./zalo.js";
 import * as V from "./viec.js";
 import { tinKM, gio } from "./loi-nhan.js";
 const { Loi, tx, pool } = V;
-export const KHUNG = [8, 12, 16];
+export const KHUNG = [8, 12, 16], CACH = 15; // nhiều bài cùng giờ thì cách nhau 15 giây
 const TRE = 45 * 6e4; // app ngừng chạy đúng giờ thì gửi bù trong 45 phút, trễ hơn thì bỏ
 const vn = d => new Date(+d + 7 * 36e5), ngayVN = d => vn(d).toISOString().slice(0, 10), stt = ngay => Math.floor(new Date(ngay + "T00:00:00Z") / 864e5);
 const COT = `id, ten, noi_dung, san_pham, tu::text, den::text, bat, ma_anh, tao_boi, dang_luc, xem_luc, dang_xong, da_gui, dang_loi, to_char(dang_luc AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD"T"HH24:MI') AS dang`;
@@ -21,7 +21,7 @@ const nhomKM = async c => (await c.query("SELECT gia_tri FROM cau_hinh WHERE kho
 const lay = async (c, id) => { const k = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE id=$1 AND NOT xoa FOR UPDATE`, [/^\d{1,9}$/.test(id) ? +id : 0])).rows[0]; if (!k) throw new Loi("Không tìm thấy khuyến mãi này.", 404); return k; };
 const diaChi = async c => (await c.query("SELECT gia_tri FROM cau_hinh WHERE khoa='dia_chi'")).rows[0]?.gia_tri ?? "";
 // Bài đăng một lần gửi nguyên văn, không thêm câu chào hay địa chỉ.
-const xep = async (c, chat, k, khung, ngay, dau, motLan = false) => c.query("INSERT INTO tin_di(chat,noi_dung,anh,het,km_id) VALUES($1,$2,$3,now()+$5*interval '1 minute',$4)", [chat, k.dang_luc ? k.noi_dung : tinKM(k, khung, ngay, dau, await diaChi(c)), k.ma_anh ? `/km/${k.ma_anh}.jpg` : null, motLan ? k.id : null, motLan ? 30 : 60]);
+const xep = async (c, chat, k, khung, ngay, dau, motLan = false, sau = 0) => c.query("INSERT INTO tin_di(chat,noi_dung,anh,het,km_id,gui_sau) VALUES($1,$2,$3,now()+$5*interval '1 minute',$4,now()+$6*interval '1 second')", [chat, k.dang_luc ? k.noi_dung : tinKM(k, khung, ngay, dau, await diaChi(c)), k.ma_anh ? `/km/${k.ma_anh}.jpg` : null, motLan ? k.id : null, motLan ? 30 : 60, sau]);
 
 const lucVN = s => new Date(s + ":00+07:00");
 function docMot(b, ten, nd) {
@@ -70,6 +70,19 @@ export async function sua(c, id, b) {
   await luuDiaChi(c, b); await c.query("UPDATE khuyen_mai SET ten=$2,noi_dung=$3,san_pham=$4,tu=$5,den=$6,dang_luc=$7,bat=$8,xem_luc=CASE WHEN $9 THEN xem_luc END,dang_xong=NULL,da_gui=NULL,dang_loi=NULL WHERE id=$1", [k.id, ...m, b.bat ?? k.bat, giu]);
 }
 export async function xoa(c, id) { await c.query("UPDATE khuyen_mai SET xoa=TRUE, anh=NULL, ma_anh=NULL WHERE id=$1", [(await lay(c, id)).id]); }
+// Cổng cho trợ lý: chỉ thêm bài hẹn giờ có ảnh, xem trạng thái và tạm dừng. Gọi lại cùng tên cùng giờ thì không tạo bài thứ hai.
+export async function troLyThem(c, b) {
+  const dl = Buffer.from(String(b.anh ?? ""), "base64"); if (!b.dang) throw new Loi("Thiếu ngày giờ đăng."); if (dl.length > V.ANH_TOI_DA) throw new Loi("Ảnh quá lớn.");
+  await c.query("SELECT pg_advisory_xact_lock(771205)");
+  const m = doc({ ten: b.ten, noi_dung: b.noi_dung, dang: b.dang }), co = (await c.query("SELECT id FROM khuyen_mai WHERE ten=$1 AND dang_luc=$2 AND NOT xoa", [m[0], m[5]])).rows[0]; if (co) return { id: co.id, da_co: true };
+  const ql = (await c.query("SELECT id FROM nguoi WHERE vai='quan_ly' AND hoat_dong ORDER BY zalo_chat IS NULL, id LIMIT 1")).rows[0]; if (!ql) throw new Loi("Chưa có quản lý.", 409);
+  const r = await them(c, ql, { ten: b.ten, noi_dung: b.noi_dung, dang: b.dang }); await datAnh(c, r.id, dl); return r;
+}
+export async function troLyXem(c) {
+  return { nhom: !!await nhomKM(c), bot: coBot(), quan_ly_nhan_xem_truoc: +(await c.query("SELECT count(*) FROM nguoi WHERE vai='quan_ly' AND hoat_dong AND zalo_chat IS NOT NULL")).rows[0].count,
+    moi_ngay_dang_bat: (await dangChay(c, ngayVN(Date.now()))).length, bai: (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE NOT xoa AND dang_luc>now()-interval '7 days' ORDER BY dang_luc, id`)).rows.map(k => ({ id: k.id, ten: k.ten, dang: k.dang, bat: k.bat, co_anh: !!k.ma_anh, xem_truoc: !!k.xem_luc, da_gui: k.da_gui, loi: k.dang_loi })) };
+}
+export async function troLyDung(c, id) { const k = await lay(c, id); if (!k.dang_luc || k.dang_xong) throw new Loi("Bài này không còn chờ đăng.", 409); await c.query("UPDATE khuyen_mai SET bat=FALSE WHERE id=$1", [k.id]); }
 export async function datAnh(c, id, dl) {
   const k = await lay(c, id); if (!V.laAnh(dl)) throw new Loi("Chỉ nhận ảnh JPG, PNG hoặc WebP.");
   await c.query("UPDATE khuyen_mai SET anh=$2, loai=$3, ma_anh=$4, xem_luc=NULL WHERE id=$1", [k.id, dl, V.loaiAnh(dl), crypto.randomUUID()]);
@@ -107,7 +120,7 @@ export async function ketQua(c, t, loi, khongRo) {
 export async function guiDung(nay = new Date()) {
   if (!coBot()) return 0;
   return tx(async c => {
-    const ds = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE bat AND NOT xoa AND dang_xong IS NULL AND dang_luc<$1::timestamptz+interval '1 day' ORDER BY dang_luc, id FOR UPDATE SKIP LOCKED`, [nay])).rows, chat = await nhomKM(c); let n = 0;
+    const ds = (await c.query(`SELECT ${COT} FROM khuyen_mai WHERE bat AND NOT xoa AND dang_xong IS NULL AND dang_luc<$1::timestamptz+interval '1 day' ORDER BY dang_luc, id FOR UPDATE SKIP LOCKED`, [nay])).rows, chat = await nhomKM(c); let n = 0, bai = 0;
     for (const k of ds) {
       const con = k.dang_luc - nay, xemTu = Math.min(+lucVN(ngayVN(k.dang_luc) + "T08:00"), k.dang_luc - 30 * 6e4);
       if (con > 0) {
@@ -118,9 +131,9 @@ export async function guiDung(nay = new Date()) {
         await c.query("UPDATE khuyen_mai SET xem_luc=$2 WHERE id=$1", [k.id, nay]); n++;
       } else if (con < -30 * 6e4) { await hong(c, k, "đã quá giờ hẹn hơn 30 phút"); n++; }
       else if (!chat) { await hong(c, k, "chưa chọn nhóm khách"); n++; }
-      else { await c.query("UPDATE khuyen_mai SET dang_xong=$2 WHERE id=$1", [k.id, nay]); await xep(c, chat, k, 0, "", false, true); n++; }
+      else { await c.query("UPDATE khuyen_mai SET dang_xong=$2 WHERE id=$1", [k.id, nay]); await xep(c, chat, k, 0, "", false, true, bai++ * CACH); n++; }
     }
-    return n;
+    return Math.max(n, bai);
   });
 }
 // Mỗi khung mỗi ngày chỉ xử lý một lần, kể cả khi chưa có gì để gửi: thêm khuyến mãi lúc 8 giờ 10 thì đợi khung sau.

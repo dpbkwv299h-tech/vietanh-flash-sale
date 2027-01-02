@@ -94,7 +94,7 @@ test("toàn bộ luồng", async t => {
       s.end(JSON.stringify(r));
     });
   }).listen(0); const zp = zalo.address().port, PORT = 20000 + crypto.randomInt(20000), goc = "http://127.0.0.1:" + PORT;
-  const sv = spawn(process.execPath, ["server.js"], { cwd: new URL("..", import.meta.url).pathname, env: { ...process.env, PORT, SETUP_KEY: KHOA, GOM_ANH_MS: 250, ZALO_API: "http://127.0.0.1:" + zp, APP_URL: goc, NODE_ENV: "test" }, stdio: ["ignore", "ignore", "inherit"] });
+  const sv = spawn(process.execPath, ["server.js"], { cwd: new URL("..", import.meta.url).pathname, env: { ...process.env, PORT, SETUP_KEY: KHOA, GOM_ANH_MS: 250, TRO_LY_BAM: crypto.createHash("sha256").update("ma-tro-ly").digest("hex"), ZALO_API: "http://127.0.0.1:" + zp, APP_URL: goc, NODE_ENV: "test" }, stdio: ["ignore", "ignore", "inherit"] });
   t.after(async () => { sv.kill(); zalo.close(); await V.pool.end(); });
   await cho(() => fetch(goc + "/health").then(r => r.ok, () => 0)); await cho(() => wh);
   const goi = (ck, cach, u, b, loai) => fetch(goc + "/api" + u, { method: cach, headers: { cookie: ck || "", ...(b ? { "Content-Type": loai || "application/json" } : {}) }, body: b && (loai ? b : JSON.stringify(b)) }).then(async r => ({ s: r.status, j: await r.json().catch(() => null), ck: r.headers.get("set-cookie")?.split(";")[0] }));
@@ -317,6 +317,19 @@ test("toàn bộ luồng", async t => {
     // Đổi về kiểu mỗi ngày
     assert.equal((await goi(ql, "PATCH", "/km/" + g, { dang: "", tu: "2026-01-01", den: "2099-01-05" })).s, 200); assert.equal((await xem(g)).dang, null);
     for (const i of [a, b, c, d, e, g]) await goi(ql, "DELETE", "/km/" + i); await V.pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'");
+  });
+  await t.test("trợ lý đặt bài, gửi cách nhau 15 giây", async () => {
+    const M = await import("../khuyen-mai.js"), T = s => new Date(s + ":00+07:00"), dang = "2098-03-01T12:45";
+    const tl = (cach, u, b, ma = "ma-tro-ly") => fetch(goc + "/tro-ly/km" + u, { method: cach, headers: { "x-tro-ly": ma, "Content-Type": "application/json" }, body: b && JSON.stringify(b) }).then(async r => ({ s: r.status, j: await r.json() }));
+    const bai = i => ({ ten: "Bài " + i, noi_dung: "Nội dung " + i, dang, anh: JPG.toString("base64") });
+    for (const [c, b] of [["GET"], ["POST", bai(1)]]) assert.equal((await tl(c, "", b, "sai")).s, 401);
+    for (const x of [{ anh: "" }, { anh: Buffer.from("<script>").toString("base64") }, { dang: "" }, { dang: "2020-01-01T12:45" }]) assert.equal((await tl("POST", "", { ...bai(1), ...x })).s, 400);
+    assert.equal((await tl("GET", "")).j.bai.length, 0, "ảnh hỏng thì không để lại bài");
+    const ids = []; for (const i of [1, 2, 3, 4]) ids.push((await tl("POST", "", bai(i))).j.id); assert.deepEqual((await tl("POST", "", bai(1))).j, { id: ids[0], da_co: true });
+    assert.equal((await tl("POST", `/${ids[3]}/dung`)).s, 200); const x = (await tl("GET", "")).j; assert.equal(x.nhom, false); assert.deepEqual(x.bai.map(b => [b.bat, b.co_anh]), [[true, true], [true, true], [true, true], [false, true]]);
+    await V.pool.query("INSERT INTO cau_hinh VALUES('nhom_km','KH')"); assert.equal(await M.guiDung(T(dang)), 3);
+    const g = (await V.pool.query("SELECT km_id, extract(epoch FROM gui_sau-luc)::int AS s FROM tin_di WHERE km_id=ANY($1) ORDER BY id", [ids])).rows; assert.deepEqual(g.map(r => r.km_id), ids.slice(0, 3)); assert.deepEqual(g.slice(1).map(r => r.s), [15, 30]);
+    await V.pool.query("DELETE FROM tin_di WHERE km_id=ANY($1)", [ids]); for (const i of ids) await goi(ql, "DELETE", "/km/" + i); await V.pool.query("DELETE FROM cau_hinh WHERE khoa='nhom_km'");
   });
   await t.test("khóa thành viên", async () => {
     assert.equal((await goi(ql, "PATCH", "/nguoi/" + hoa.id, { hoat_dong: false })).s, 409);

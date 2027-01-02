@@ -48,6 +48,15 @@ async function moPhien(c, res, id) {
   res.cookie("phien", ma, { httpOnly: true, secure: PROD, sameSite: "lax", maxAge: 180 * 864e5 });
 }
 const json = express.json({ limit: "100kb" });
+// Cổng cho trợ lý đặt bài khuyến mãi. Biến TRO_LY_BAM giữ băm của mã, bỏ biến này là tắt cổng.
+const BAM_TL = process.env.TRO_LY_BAM || "", troLy = (req, _res, next) => {
+  if (!/^[0-9a-f]{64}$/.test(BAM_TL)) throw new Loi("Không có địa chỉ này.", 404);
+  if (!bangNhau(bam(req.get("x-tro-ly") || ""), BAM_TL)) return hanMuc(req, _res, () => { throw new Loi("Mã không đúng.", 401); });
+  next();
+};
+app.get("/tro-ly/km", troLy, async (_req, res) => res.json(await tx(c => M.troLyXem(c))));
+app.post("/tro-ly/km", troLy, express.json({ limit: "12mb" }), async (req, res) => res.json(await tx(c => M.troLyThem(c, req.body ?? {}))));
+app.post("/tro-ly/km/:id/dung", troLy, async (req, res) => { await tx(c => M.troLyDung(c, req.params.id)); res.json({ ok: true }); });
 const tenNguoi = async (c, ten, bo = 0) => {
   ten = String(ten ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
   if (!ten || ten.length > 40) throw new Loi("Tên cần từ 1 đến 40 ký tự.");
@@ -188,7 +197,7 @@ app.use((e, _req, res, _next) => {
 await tx(async c => { await c.query("SELECT pg_advisory_xact_lock(771204)"); await c.query(fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8")); });
 const sv = app.listen(process.env.PORT || 3000, () => { console.log("Giao việc chạy ở cổng", sv.address().port); ketNoi(webhookKey); });
 const nen = (fn, ms) => setInterval(() => fn().catch(e => console.error("Việc nền:", e.message)), ms);
-nen(async () => { if (await M.guiKhung() + await M.guiDung()) await guiTin(); }, 20000); nen(() => M.donKM(), 36e5);
+nen(async () => { const k = await M.guiKhung(), n = await M.guiDung(); for (let i = 1; i < n; i++) setTimeout(() => guiTin().catch(e => console.error("Việc nền:", e.message)), i * M.CACH * 1000 + 300); if (k + n) await guiTin(); }, 20000); nen(() => M.donKM(), 36e5);
 nen(() => gomSot().then(guiTin), 10000); nen(() => nhacHan(), 60000); nen(async () => { if (await L.giaoLap()) await guiTin(); }, 20000); nen(async () => { if (coBot() && bot.loi) await ketNoi(webhookKey); }, 300000);
 const donAnh = () => K.vanConThieu().then(K.xoaCu); donAnh().catch(e => console.error("Dọn ảnh:", e.message)); nen(donAnh, 6e5);
 nen(() => pool.query("DELETE FROM anh_cho WHERE luc<now()-interval '1 hour'"), 6e5);
