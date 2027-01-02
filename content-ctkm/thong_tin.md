@@ -6,9 +6,9 @@ Chỉ ghi thông tin được phép công khai với khách.
 - Tên siêu thị: Bách Hóa Xanh 101 Phạm Văn Chiêu
 - Địa chỉ: 101 Phạm Văn Chiêu
 - Miền: (điền, ví dụ Miền Nam - HCM)
-- Giờ mở cửa: (điền)
+- Giờ mở cửa: 6h30 - 22h
 - Số điện thoại hoặc Zalo đặt hàng: (điền)
-- Có giao hàng tận nhà không, điều kiện: (điền)
+- Có giao hàng tận nhà không, điều kiện: Miễn phí giao hàng cho đơn từ 100.000đ
 - Cách xưng hô với khách: cả nhà
 - Từ không được dùng: (điền)
 
