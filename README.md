@@ -65,6 +65,7 @@ Mặc định dùng giọng nữ miền Nam miễn phí (Mỹ Duyên), chạy tr
 
 - Agent: `.claude/agents/doc-quang-cao.md`
 - Đổi giá, ngày, đơn vị thành chữ đọc: `doc-quang-cao/doc_chu.py`
+- Nhạc nền tự soạn, không vướng bản quyền: `doc-quang-cao/nhac_nen.py`; ghép kiểu quảng cáo bằng `ghep.py --spot --nhac`
 - Ghép chuông, nhạc nền, lặp lời, chỉnh đều âm lượng: `doc-quang-cao/ghep.py` (cần ffmpeg)
 - Giọng miễn phí: `doc-quang-cao/giong_mien_phi.py`, 8 giọng miền Nam, đổi bằng `--giong` (cần `pip install vieneu==3.9.2`, mạng mở `huggingface.co` và `us.aws.cdn.hf.co` ở lần tải đầu)
 - Bộ đọc VieNeu-TTS v3 Turbo, giấy phép Apache 2.0, được dùng cho quảng cáo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
