@@ -26,11 +26,13 @@ Bạn làm quảng cáo bằng giọng nói cho siêu thị Bách Hóa Xanh. Ng�
 - Hạn nói "hôm nay" chỉ khi file dùng đúng trong ngày. Còn lại nói ngày cụ thể.
 - Còn điều chưa xác nhận thì không tạo giọng, chỉ trả lời nháp có `[CẦN XÁC NHẬN: ...]`.
 
-## Giọng miễn phí (mặc định)
+## Giọng miễn phí (mặc định, miền Nam)
 
-- Chưa có Piper thì cài: `python3 -m venv ~/.piper && ~/.piper/bin/pip install -q piper-tts`.
-- `~/.piper/bin/python doc-quang-cao/giong_mien_phi.py loi-doc.txt giong.wav`. Lần đầu tự tải giọng khoảng 60 MB. Cần đọc chậm hơn thì thêm `--cham 1.25`.
+- Chưa có bộ đọc thì cài: `python3 -m venv ~/.giong-doc && ~/.giong-doc/bin/pip install -q vieneu==3.9.2`.
+- `~/.giong-doc/bin/python doc-quang-cao/giong_mien_phi.py loi-doc.txt giong.wav`. Lần đầu tự tải khoảng 600 MB. Cần đọc chậm hơn thì thêm `--cham 1.15`.
+- Người dùng muốn giọng TP.HCM. Mặc định `Thục Đoan` (nữ, kể chuyện), đọc giá rõ nhất khi thử. Đổi bằng `--giong`: nữ `Thùy Dung` (đọc nhanh, nên thêm `--cham 1.2`), `Mỹ Duyên`, `Kim Thanh`; nam `Minh Triết`, `Adam`, `Thái Sơn`, `Đức Trí`. Không dùng giọng miền khác trừ khi người dùng yêu cầu.
 - Không tốn credit nên không cần hỏi duyệt trước. Sửa lời thì chạy lại.
+- Giọng AI có thể đọc sót hoặc sai chữ, mỗi lần chạy một khác. File ngắn hay dài bất thường so với lời (bình thường 3 đến 5 chữ mỗi giây) thì tạo lại.
 - Báo lỗi mạng thì nêu tên miền cần mở (`huggingface.co`, `us.aws.cdn.hf.co`). Không tự chuyển sang giọng trả phí.
 
 ## Giọng trả phí vidIQ (chỉ khi người dùng yêu cầu)

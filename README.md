@@ -61,12 +61,12 @@ Tạo file MP3 giọng đọc tiếng Việt để phát loa siêu thị, gửi 
 
 > Dùng agent doc-quang-cao làm bài đọc loa: dừa xiêm 9.500đ/trái, đến hết 05/01
 
-Mặc định dùng giọng miễn phí Piper, chạy trên máy, không cần tài khoản. Muốn giọng vidIQ (tốn credit) thì nói rõ, agent báo giá và chờ duyệt.
+Mặc định dùng giọng nữ miền Nam miễn phí (Thục Đoan), chạy trên máy, không cần tài khoản. Muốn giọng vidIQ (tốn credit) thì nói rõ, agent báo giá và chờ duyệt.
 
 - Agent: `.claude/agents/doc-quang-cao.md`
 - Đổi giá, ngày, đơn vị thành chữ đọc: `doc-quang-cao/doc_chu.py`
 - Ghép chuông, nhạc nền, lặp lời, chỉnh đều âm lượng: `doc-quang-cao/ghep.py` (cần ffmpeg)
-- Giọng miễn phí: `doc-quang-cao/giong_mien_phi.py` (cần `pip install piper-tts`, mạng mở `huggingface.co` và `us.aws.cdn.hf.co` ở lần tải đầu)
-- Giọng `vi_VN-vais1000-medium` tạo từ bộ dữ liệu VAIS-1000, giấy phép CC BY 4.0: https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+- Giọng miễn phí: `doc-quang-cao/giong_mien_phi.py`, 8 giọng miền Nam, đổi bằng `--giong` (cần `pip install vieneu==3.9.2`, mạng mở `huggingface.co` và `us.aws.cdn.hf.co` ở lần tải đầu)
+- Bộ đọc VieNeu-TTS v3 Turbo, giấy phép Apache 2.0, được dùng cho quảng cáo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
 - Kết nối vidIQ chỉ cần cho giọng trả phí; Google Drive và Sheets nếu lấy CTKM từ bảng
 - File tạo ra nằm ở `doc-quang-cao/ket-qua/`, được `.gitignore` chặn
