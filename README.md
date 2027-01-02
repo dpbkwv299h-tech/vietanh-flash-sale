@@ -32,3 +32,24 @@ Lệnh này ghi thêm `trang/kho.json`. Khi trang đang mở, trang hỏi thư m
 | MMKK FMCG | Kiểm kê chi tiết có ngành FMCG, Doanh thu theo ngành hàng có cột Nhóm hàng |
 
 Hủy hàng và MMKK của hôm nay chỉ hiện từ 20h. Nhóm dễ mất, ít mất và tỷ lệ hỗ trợ đọc từ file `CHINH_SACH_MMKK_FMCG.json` trong thư mục nguồn (không đưa lên GitHub). Số liệu không đưa lên GitHub.
+
+
+## AI Agent viết tin CTKM cho nhóm Zalo khách
+
+Mở dự án trong Claude Code và nhắn, ví dụ:
+
+> Dùng agent content-ctkm viết tin nhóm Zalo khách cho CTKM thứ 2 tuần tới
+
+Agent đọc bảng CTKM trên Google Drive/Sheets (hoặc file, ảnh, nội dung bạn dán), lọc CTKM còn hạn đúng miền, viết tin kèm bảng đối chiếu giá. Agent chỉ viết nháp, bạn dán vào nhóm Zalo.
+
+- Agent: `.claude/agents/content-ctkm.md`
+- Tên siêu thị, địa chỉ, liên hệ, bài mẫu: điền vào `content-ctkm/thong_tin.md`
+- Ảnh kèm tin: `content-ctkm/tao_anh.cjs` (cần Playwright và mạng mở `drive.google.com`, `lh3.googleusercontent.com`, `cdn.tgdd.vn`, `cdnv2.tgdd.vn`)
+- Hai mẫu ảnh: nhiều món (nền Tết hoặc xanh) và `anh-chup` cho một món có ảnh chụp thật kèm 1-2 mức giá; cách ghi ở đầu `tao_anh.cjs`
+- Nền và logo của mẫu ảnh: `content-ctkm/mau/`
+- Font Be Vietnam Pro và Lobster trong `content-ctkm/font/` theo giấy phép OFL
+- Bài đã lưu nằm ở `content-ctkm/ket-qua/`, được `.gitignore` chặn.
+
+### Đăng tin tự động vào nhóm Zalo
+
+Dùng mục Khuyến mãi của ứng dụng giao việc (nhánh `claude/ecstatic-maxwell-i42kts`, thư mục `giao-viec-zalo`), chọn kiểu "Đăng một lần, đúng ngày giờ".
