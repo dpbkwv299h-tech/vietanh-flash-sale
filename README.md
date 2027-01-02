@@ -71,3 +71,4 @@ Mặc định dùng giọng nữ miền Nam miễn phí (Mỹ Duyên), chạy tr
 - Bộ đọc VieNeu-TTS v3 Turbo, giấy phép Apache 2.0, được dùng cho quảng cáo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
 - Kết nối vidIQ chỉ cần cho giọng trả phí; Google Drive và Sheets nếu lấy CTKM từ bảng
 - File tạo ra nằm ở `doc-quang-cao/ket-qua/`, được `.gitignore` chặn
+- Trang làm bài quảng cáo (soạn lời, thu giọng có nhắc lời, ghép nhạc, tải MP3): `doc-quang-cao/trang/`, xuất bản thành Artifact trên claude.ai. `lame.min.js` là lamejs 1.2.1 (LGPL-3.0). Công thức đổi số thành chữ trong trang là bản JavaScript của `doc_chu.py`
