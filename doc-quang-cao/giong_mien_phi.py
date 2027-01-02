@@ -22,9 +22,12 @@ def main():
     p.add_argument("ra", help="file .wav")
     p.add_argument("--giong", default="Thục Đoan", choices=MIEN_NAM, help=str(MIEN_NAM))
     p.add_argument("--cham", type=float, default=1.0, help="lớn hơn 1 là đọc chậm lại (0.8-1.5)")
+    p.add_argument("--bien-hoa", type=float, default=0.8, help="0.6 đều và chắc, 1.0 lên xuống nhiều nhưng dễ đọc sai hơn")
     a = p.parse_args()
     if not 0.8 <= a.cham <= 1.5:
         sys.exit("--cham từ 0.8 đến 1.5")
+    if not 0.5 <= a.bien_hoa <= 1.1:
+        sys.exit("--bien-hoa từ 0.5 đến 1.1")
     loi = " ".join(open(a.loi, encoding="utf-8").read().split())
     if not loi:
         sys.exit("File lời rỗng")
@@ -36,7 +39,7 @@ def main():
     except ImportError:
         sys.exit("Chưa cài bộ đọc: pip install vieneu==3.9.2")
     may = Vieneu()
-    may.save(may.infer(loi, voice=a.giong), a.ra)
+    may.save(may.infer(loi, voice=a.giong, temperature=a.bien_hoa, silence_p=0.4), a.ra)
     if a.cham != 1:
         tam = a.ra + ".tam.wav"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", a.ra, "-af", f"atempo={1 / a.cham}", tam], check=True)
